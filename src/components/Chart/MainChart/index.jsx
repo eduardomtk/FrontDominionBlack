@@ -1385,7 +1385,7 @@ export default function MainChart({
         vertTouchDrag: false,
       },
       kineticScroll: {
-        mouse: true,
+        mouse: false,
       },
       handleScale: {
         mouseWheel: false,
@@ -1738,6 +1738,132 @@ export default function MainChart({
       } catch {}
     };
   }, [type]);
+
+  // Mouse momentum: native drag stays intact; only release animation is custom.
+  useEffect(() => {
+    const chart = chartRef.current;
+    const host = containerRef.current;
+    const ts = chart?.timeScale?.();
+    if (!host || !ts || typeof ts.scrollToPosition !== "function" || typeof ts.scrollPosition !== "function") return;
+
+    const DECAY_MS = 620;
+    const MIN_SPEED = 0.12;
+    const MAX_SPEED = 2.8;
+    const STOP_SPEED = 0.012;
+    const MAX_DURATION = 2800;
+    const LEFT_LIMIT = -8;
+    let drag = null;
+    let raf = 0;
+
+    const cancel = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      drag = null;
+    };
+
+    const onDown = (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0 || !host.contains(e.target)) return;
+      if (!(e.target instanceof Element) || !e.target.closest("canvas")) return;
+      const rect = host.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const scaleWidth = getRightPriceScaleWidth(chart, priceScaleMinWidth);
+      const timeHeight = Number(ts.height?.()) || 0;
+      if (x < 0 || x >= rect.width - scaleWidth || y < 0 || y >= rect.height - timeHeight) return;
+      if (chart.options?.()?.handleScroll?.pressedMouseMove === false) return;
+      const position = ts.scrollPosition();
+      if (!Number.isFinite(position)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, position, samples: [{ x: e.clientX, t: performance.now() }], lastMove: performance.now() };
+    };
+
+    const onMove = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!(e.buttons & 1)) { cancel(); return; }
+      const now = performance.now();
+      const last = drag.samples[drag.samples.length - 1];
+      if (e.clientX !== last.x) drag.lastMove = now;
+      drag.samples.push({ x: e.clientX, t: now });
+      while (drag.samples.length > 2 && drag.samples[1].t < now - 100) drag.samples.shift();
+    };
+
+    const onUp = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      const now = performance.now();
+      const dx = e.clientX - d.x;
+      if (Math.abs(dx) < 3 || Math.abs(dx) < Math.abs(e.clientY - d.y) * 0.6 || now - d.lastMove > 125) return;
+      const last = d.samples[d.samples.length - 1];
+      const first = d.samples[0];
+      const recentDx = e.clientX - first.x;
+      const sampledDx = Math.abs(recentDx) >= 1 ? recentDx : last.x - first.x;
+      if (Math.abs(sampledDx) < 1) return;
+      const rawSpeed = sampledDx / Math.max(8, now - first.t);
+      let speed = Math.sign(rawSpeed) * Math.min(MAX_SPEED, Math.max(MIN_SPEED, Math.abs(rawSpeed) * 1.65));
+      let started = 0;
+      let previous = 0;
+      let expectedPosition = null;
+      let stalled = 0;
+
+      const frame = (t) => {
+        raf = 0;
+        try {
+          const pos = ts.scrollPosition();
+          const range = ts.getVisibleLogicalRange?.();
+          const spacing = Number(ts.options?.()?.barSpacing);
+          if (!Number.isFinite(pos) || !range || !Number.isFinite(spacing) || spacing <= 0) return;
+          if (!started) {
+            // Do not animate clicks, drawing tools or axis gestures that did not pan.
+            if (Math.abs(pos - d.position) < 0.01) return;
+            started = t;
+            previous = t - 16.67;
+          }
+          if (expectedPosition !== null && Math.abs(pos - expectedPosition) > 0.08) {
+            stalled += 1;
+            if (stalled >= 4) return;
+          } else stalled = 0;
+          const dt = Math.min(40, Math.max(1, t - previous));
+          previous = t;
+          const decay = Math.exp(-dt / DECAY_MS);
+          let delta = -(speed * DECAY_MS * (1 - decay)) / spacing;
+          speed *= decay;
+          // Respect the workspace's existing left history boundary.
+          if (delta < 0) delta = Math.max(delta, LEFT_LIMIT - Number(range.from));
+          if (Math.abs(delta) < 0.0001 || (delta > 0 && speed > 0)) return;
+          expectedPosition = pos + delta;
+          ts.scrollToPosition(expectedPosition, false);
+          if (Math.abs(speed) > STOP_SPEED && t - started < MAX_DURATION) raf = requestAnimationFrame(frame);
+        } catch { cancel(); }
+      };
+      raf = requestAnimationFrame(frame);
+    };
+
+    const onKey = (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Escape") cancel(); };
+    const onVisibility = () => { if (document.hidden) cancel(); };
+    window.addEventListener("pointerdown", cancel, true);
+    host.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener("blur", cancel);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener(PRICE_SCALE_RESET_EVENT, cancel);
+    host.addEventListener("wheel", cancel, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancel();
+      window.removeEventListener("pointerdown", cancel, true);
+      host.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener(PRICE_SCALE_RESET_EVENT, cancel);
+      host.removeEventListener("wheel", cancel, true);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [currentPairKey, type, priceScaleMinWidth, showTimeScale]);
 
   useEffect(() => {
     const chart = chartRef.current;
