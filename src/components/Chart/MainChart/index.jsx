@@ -1384,6 +1384,9 @@ export default function MainChart({
         horzTouchDrag: true,
         vertTouchDrag: false,
       },
+      kineticScroll: {
+        mouse: true,
+      },
       handleScale: {
         mouseWheel: false,
         pinch: true,
