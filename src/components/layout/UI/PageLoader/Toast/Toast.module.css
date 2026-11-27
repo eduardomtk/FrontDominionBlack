@@ -5,7 +5,10 @@
 
   padding: 12px 16px;
   border-radius: 12px;
-  min-width: 200px;
+  width: fit-content;
+  min-width: 0;
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
 
   color: #ffffff;
   animation: fadeSlide 0.25s ease-out;
