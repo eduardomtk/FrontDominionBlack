@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useTrade } from "../../../../../context/TradeContext";
 import Toast from "./Toast";
+import { useTradingAuth } from "@/context/TradingAuthContext";
+import { formatCurrency, normalizeCurrency } from "@/utils/currency";
 import SoundManager from "../../../../../sound/SoundManager";
 
 export default function ResultToastRenderer() {
   const trade = useTrade();
+  const { profile } = useTradingAuth();
+  const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
+  const accountLocale = profile?.locale || undefined;
   const lastResult = trade?.lastResult;
   const clearLastResult = trade?.clearLastResult;
 
@@ -54,9 +59,7 @@ export default function ResultToastRenderer() {
     setToast({
       type: isWin ? "win" : "loss",
       message: isWin ? "WIN" : "LOSS",
-      subMessage: isWin
-        ? `+ R$ ${value.toFixed(2)}`
-        : `- R$ ${Math.abs(value).toFixed(2)}`,
+      subMessage: `${isWin ? "+" : "-"} ${formatCurrency(Math.abs(value), accountCurrency, accountLocale)}`,
       duration,
     });
 
@@ -72,7 +75,7 @@ export default function ResultToastRenderer() {
       lockRef.current = false;
       setToast(null);
     }, duration + 400); // folga pra animação de saída
-  }, [lastResult, clearLastResult]);
+  }, [lastResult, clearLastResult, accountCurrency, accountLocale]);
 
   if (!toast) return null;
 
