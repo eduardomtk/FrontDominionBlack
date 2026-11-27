@@ -4,7 +4,6 @@
   right: 0px;
   pointer-events: none;
   z-index: 100;
-  will-change: transform;
 }
 
 .content {
@@ -16,6 +15,7 @@
 
   /* ✅ menor (antes: 11px) */
   font-size: 9px;
+  line-height: 1;
 
   color: #ffffff;
   border: 1px solid var(--bg-color);
@@ -49,8 +49,8 @@
   align-items: center;
   justify-content: center;
 
-  /* ✅ menor (antes: 20px) */
-  height: 2px;
+  /* Mesma altura interna do valor, sem alterar a altura total do rótulo. */
+  height: 15px;
 
   /* ✅ menor (antes: 40px) */
   min-width: 32px;
