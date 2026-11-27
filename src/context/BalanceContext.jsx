@@ -63,7 +63,7 @@ function safeSetCachedBalance(uid, type, value) {
 
 export function BalanceProvider({ children }) {
   const { accountType, accountReady } = useAccount();
-  const { user, loading: authLoading } = useTradingAuth();
+  const { user, loading: authLoading, sessionReady, ensureSession } = useTradingAuth();
 
   const uid = user?.id || null;
 
@@ -185,7 +185,7 @@ export function BalanceProvider({ children }) {
     async function load() {
       if (authLoading) return;
       if (!uid) return;
-      if (!accountReady) return;
+      if (!accountReady || !sessionReady) return;
 
       const ok = await reload();
       if (cancelled) return;
@@ -198,7 +198,7 @@ export function BalanceProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [uid, authLoading, accountReady, reload]);
+  }, [uid, authLoading, accountReady, sessionReady, reload]);
 
   // ✅ FIX DEFINITIVO DO “SALDO VAZANDO NA TROCA”
   // UseLayoutEffect roda ANTES do paint, então não existe 1-frame com saldo antigo.
@@ -399,10 +399,13 @@ export function BalanceProvider({ children }) {
     return true;
   }
 
-  function debit(amount, type = accountType) {
+  async function debit(amount, type = accountType) {
     const a = toNumberSafe(amount);
-    if (a === null || a <= 0) return Promise.resolve(false);
+    if (a === null || a <= 0 || !uid) return false;
     const t = normalizeType(type, accountType);
+    // Antes da atualização otimista: nunca repetir o RPC automaticamente.
+    const verified = await ensureSession();
+    if (verified?.user?.id !== uid) return false;
     return applyDelta(-a, t);
   }
 
