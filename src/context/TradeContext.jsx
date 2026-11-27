@@ -279,7 +279,7 @@ export function TradeProvider({ children }) {
   const { debit, reload } = useBalance();
   const { accountType, accountReady } = useAccount();
   const tournament = useTournament();
-  const { user } = useTradingAuth();
+  const { user, sessionReady } = useTradingAuth();
 
   const userIdRef = useRef(null);
   useEffect(() => {
@@ -641,10 +641,10 @@ export function TradeProvider({ children }) {
       return;
     }
 
-    if (!accountReady) return;
+    if (!accountReady || !sessionReady) return;
 
     loadTradeHistory(accountType);
-  }, [accountType, accountReady, loadTradeHistory, getStableUid]);
+  }, [accountType, accountReady, sessionReady, loadTradeHistory, getStableUid]);
 
   const historyChannelRef = useRef(null);
   useEffect(() => {
