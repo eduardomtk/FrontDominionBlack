@@ -144,7 +144,6 @@ export function PairUIProvider({ children }) {
         ? parsed.activeFloatingPairs
             .map(normalizePair)
             .filter(Boolean)
-            .filter((pair) => pair !== nextSymbol)
             .slice(0, MAX_FLOATING_PAIRS)
         : [];
 
