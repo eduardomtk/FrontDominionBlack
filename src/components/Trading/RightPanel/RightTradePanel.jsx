@@ -258,12 +258,49 @@ function getPairIconSrc(raw) {
 const RightTradePanel = ({ onHoverAction }) => {
   const { t, i18n } = useTranslation(["trade", "common"]);
   const { t: tTradeHistory } = useTranslation("tradeHistory");
-  const { profile } = useTradingAuth();
+  const { profile, user: authUser, loading: authLoading } = useTradingAuth();
   const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
   const accountLocale = profile?.locale || i18n?.resolvedLanguage || undefined;
   const currencySymbol = getCurrencySymbol(accountCurrency);
 
-  const [time, setTime] = useState("M1");
+  // ✅ Expiração persistida por usuário (independente do timeframe do gráfico).
+  const expirationStorageKey = useMemo(() => {
+    if (authLoading) return null;
+    const userKey = String(authUser?.id || authUser?.email || "").trim().toLowerCase();
+    return userKey ? `tp_trade_expiration_v1:${userKey}` : null;
+  }, [authLoading, authUser?.id, authUser?.email]);
+
+  const savedExpiration = useMemo(() => {
+    if (!expirationStorageKey) return "M1";
+    try {
+      const saved = localStorage.getItem(expirationStorageKey);
+      return ["M1", "M5", "M15"].includes(saved) ? saved : "M1";
+    } catch {
+      return "M1";
+    }
+  }, [expirationStorageKey]);
+
+  const [expirationSelection, setExpirationSelection] = useState(null);
+  const time = expirationSelection?.storageKey === expirationStorageKey
+    ? expirationSelection.time
+    : savedExpiration;
+
+  useEffect(() => {
+    // Não transporta a seleção em memória entre usuários.
+    setExpirationSelection((prev) =>
+      prev?.storageKey === expirationStorageKey ? prev : null
+    );
+  }, [expirationStorageKey]);
+
+  const setTime = (nextTime) => {
+    if (!["M1", "M5", "M15"].includes(nextTime)) return;
+    setExpirationSelection({ storageKey: expirationStorageKey, time: nextTime });
+    // Grava apenas escolhas explícitas; a hidratação nunca sobrescreve o cache.
+    if (!expirationStorageKey) return;
+    try {
+      localStorage.setItem(expirationStorageKey, nextTime);
+    } catch {}
+  };
   const [amount, setAmount] = useState(DEFAULT_AMOUNT);
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
   const [mobileTab, setMobileTab] = useState("operation");
