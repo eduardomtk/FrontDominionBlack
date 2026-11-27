@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { useTrade } from "../../context/TradeContext";
 import styles from "./ResultOverlay.module.css";
+import { useTradingAuth } from "@/context/TradingAuthContext";
+import { formatCurrency, normalizeCurrency } from "@/utils/currency";
 
 export default function ResultOverlay() {
   const { lastResult, clearLastResult } = useTrade();
+  const { profile } = useTradingAuth();
+  const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
+  const accountLocale = profile?.locale || undefined;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -44,8 +49,8 @@ export default function ResultOverlay() {
         </span>
 
         <span className={styles.amount}>
-          {isWin ? "+" : "-"}R$
-          {Math.abs(lastResult.profit).toFixed(2)}
+          {isWin ? "+" : "-"}
+          {formatCurrency(Math.abs(lastResult.profit), accountCurrency, accountLocale)}
         </span>
 
         <span className={styles.type}>{lastResult.direction}</span>
