@@ -2,35 +2,13 @@
 import React, { useEffect, useState } from "react";
 import styles from "./ActiveTradesPanel.module.css";
 import { useTrade } from "../../context/TradeContext";
-import { useBalance } from "../../context/BalanceContext";
-import { useAccount } from "../../context/AccountContext";
+import { useTradingAuth } from "@/context/TradingAuthContext";
+import { formatCurrency, normalizeCurrency } from "@/utils/currency";
 import { useMarketStore } from "../../stores/market.store";
 // ✅ i18n
 import { useTranslation } from "react-i18next";
 
 // Resultado somente visual: não modifica o settlement nem o saldo.
-const CURRENCY_SYMBOLS = { BRL: "R$", USD: "$", EUR: "€" };
-
-function normalizeCurrency(value) {
-  const code = String(value ?? "").trim().toUpperCase();
-  if (code === "R$") return "BRL";
-  if (code === "$" || code === "US$") return "USD";
-  if (code === "€") return "EUR";
-  return Object.hasOwn(CURRENCY_SYMBOLS, code) ? code : null;
-}
-
-// Usa os dados disponíveis nos contextos, sem consultar o banco.
-function readCurrency(source) {
-  return [
-    source?.currency,
-    source?.currencyCode,
-    source?.accountCurrency,
-    source?.currency_code,
-    source?.currencySymbol,
-    source?.currency_symbol,
-  ].map(normalizeCurrency).find(Boolean) ?? null;
-}
-
 function validNumber(value) {
   if (value == null || value === "") return null;
   const n = Number(value);
@@ -70,28 +48,21 @@ function projectTrade(trade, pair) {
   return isWin ? amount * payout : -amount;
 }
 
-function formatProjected(value, currency) {
+function formatProjected(value, currency, locale) {
   if (value == null) return "—";
   const sign = value < 0 ? "−" : "+";
-  const amount = Math.abs(value).toLocaleString(currency === "USD" ? "en-US" : "pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  // Não atribui um símbolo incorreto enquanto a moeda for desconhecida.
-  const symbol = CURRENCY_SYMBOLS[currency] ?? "";
-  return `${sign}${symbol}${symbol === "R$" ? " " : ""}${amount}`;
+  return `${sign}${formatCurrency(Math.abs(value), currency, locale)}`;
 }
 
-function TradeProjectedAmount({ trade, accountCurrency }) {
+function TradeProjectedAmount({ trade, profileCurrency, profileLocale }) {
   const pairKey = getPairKey(trade);
   // O seletor retorna um número: só renderiza novamente se o resultado mudar.
   const projected = useMarketStore((state) => projectTrade(trade, state.pairs?.[pairKey]));
-  const currency = readCurrency(trade) ?? accountCurrency;
   const resultClass = projected == null ? "" : projected < 0 ? styles.amountLoss : styles.amountWin;
 
   return (
     <span className={`${styles.amount} ${resultClass}`}>
-      {formatProjected(projected, currency)}
+      {formatProjected(projected, profileCurrency, profileLocale)}
     </span>
   );
 }
@@ -101,11 +72,10 @@ const ActiveTradesPanel = () => {
   const { t } = useTranslation("activeTradesPanel");
   
   const { activeTrades } = useTrade();
-  const balance = useBalance();
-  const account = useAccount();
-  const accountCurrency = readCurrency(balance) ?? readCurrency(account)
-    ?? readCurrency(balance?.wallet) ?? readCurrency(account?.account)
-    ?? readCurrency(account?.currentAccount);
+  // Mesma origem e formatação monetária utilizadas pelo Header.
+  const { profile } = useTradingAuth();
+  const profileCurrency = normalizeCurrency(profile?.currency, "BRL");
+  const profileLocale = profile?.locale || undefined;
   const getServerNowMs = useMarketStore((state) => state.getServerNowMs);
 
   const readNowMs = () => {
@@ -187,7 +157,7 @@ const ActiveTradesPanel = () => {
             >
               <div className={styles.left}>
                 <span className={styles.direction}>{trade.symbol || trade.asset || trade.direction}</span>
-                <TradeProjectedAmount trade={trade} accountCurrency={accountCurrency} />
+                <TradeProjectedAmount trade={trade} profileCurrency={profileCurrency} profileLocale={profileLocale} />
               </div>
 
               <div className={styles.center}>
