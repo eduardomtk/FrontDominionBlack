@@ -679,3 +679,88 @@
     margin-top: -2px;
   }
 }
+
+/* =========================================================
+   EFEITOS DE INTERAÇÃO — SOMENTE BOTÕES DO PAINEL
+   ========================================================= */
+
+/* O destaque ocupa toda a altura interna do controle de valor,
+   sem alterar a largura, o padding horizontal ou o layout do painel. */
+.mathBtn {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.inputWrapper > .mathBtn:first-child {
+  border-radius: 5px 0 0 5px;
+}
+
+.inputWrapper > .mathBtn:last-child {
+  border-radius: 0 5px 5px 0;
+}
+
+/* Hover apenas em dispositivos com mouse, evitando hover preso no toque. */
+@media (hover: hover) and (pointer: fine) {
+  .mathBtn:not(:disabled):hover {
+    background-color: rgba(255, 255, 255, 0.20);
+    color: #ffffff;
+  }
+
+  .timeBtn:not(:disabled):hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  .timeBtn.active:not(:disabled):hover {
+    background-color: rgba(0, 255, 156, 0.25);
+    color: #00ff9c;
+  }
+
+  .callButton:not(:disabled):hover,
+  .putButton:not(:disabled):hover {
+    transform: translateY(-2px) scale(1.025);
+    filter: brightness(1.10);
+  }
+}
+
+/* Feedback ao pressionar, inclusive em telas de toque. */
+.mathBtn:not(:disabled):active {
+  background-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.timeBtn:not(:disabled):active {
+  background-color: rgba(255, 255, 255, 0.20);
+  color: #ffffff;
+}
+
+.timeBtn.active:not(:disabled):active {
+  background-color: rgba(0, 255, 156, 0.30);
+  color: #00ff9c;
+}
+
+.callButton:not(:disabled):active,
+.putButton:not(:disabled):active {
+  transform: scale(0.98);
+  filter: brightness(0.97);
+}
+
+/* Respeita a preferência do sistema por movimento reduzido. */
+@media (prefers-reduced-motion: reduce) {
+  .mathBtn,
+  .timeBtn,
+  .callButton,
+  .putButton {
+    transition: none;
+  }
+
+  .callButton:not(:disabled):hover,
+  .putButton:not(:disabled):hover,
+  .callButton:not(:disabled):active,
+  .putButton:not(:disabled):active {
+    transform: none;
+  }
+}
