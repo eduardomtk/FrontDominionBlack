@@ -267,6 +267,9 @@ export function TradeProvider({ children }) {
   const [activeTrades, setActiveTrades] = useState([]);
   const [tradesByAccount, setTradesByAccount] = useState(() => emptyHistoryByAccount());
   const [lastResult, setLastResult] = useState(null);
+  // Fila de notificações: cada encerramento é preservado, mesmo no mesmo tick.
+  const [pendingResults, setPendingResults] = useState([]);
+  const lastPlayedResultKeyRef = useRef(null);
 
   const engineRef = useRef(null);
   const openIdsRef = useRef(new Set());
@@ -280,6 +283,28 @@ export function TradeProvider({ children }) {
   const { accountType, accountReady } = useAccount();
   const tournament = useTournament();
   const { user, sessionReady } = useTradingAuth();
+
+  const resultOwnerId = String(user?.id || "");
+  const resultQueue = pendingResults.filter((entry) => resultOwnerId && entry.ownerId === resultOwnerId);
+
+  // Nunca mostre resultados pendentes de uma conta de outro usuário.
+  useEffect(() => {
+    setPendingResults((prev) => {
+      const next = prev.filter((entry) => entry.ownerId === resultOwnerId && resultOwnerId);
+      return next.length === prev.length ? prev : next;
+    });
+  }, [resultOwnerId]);
+
+  const acknowledgeResult = useCallback((key) => {
+    // Uma chamada atrasada de um toast antigo não pode retirar o próximo.
+    setPendingResults((prev) => prev.filter((entry) => entry.key !== key));
+  }, []);
+
+  const claimResultSound = useCallback((key) => {
+    if (!key || lastPlayedResultKeyRef.current === key) return false;
+    lastPlayedResultKeyRef.current = key;
+    return true;
+  }, []);
 
   const userIdRef = useRef(null);
   useEffect(() => {
@@ -849,6 +874,18 @@ export function TradeProvider({ children }) {
       loadTradeHistory?.(closedAccount);
     });
 
+    // O resultado entra na fila antes de qualquer renderização do toast.
+    // O guard rememberClosedId acima continua responsável por deduplicar o trade.
+    if (uidNow) {
+      const entry = {
+        key: JSON.stringify([uidNow, closedId]),
+        ownerId: uidNow,
+        result: normalizedClosed,
+      };
+      setPendingResults((prev) => [...prev, entry]);
+    }
+
+    // Mantém a API legada lastResult sem interferir na fila de notificações.
     setLastResult(normalizedClosed);
 
     if (lastResultTimerRef.current) clearTimeout(lastResultTimerRef.current);
@@ -1009,6 +1046,8 @@ export function TradeProvider({ children }) {
       try {
         if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = null;
+        if (lastResultTimerRef.current) clearTimeout(lastResultTimerRef.current);
+        lastResultTimerRef.current = null;
 
         for (const [, tmr] of expireTimersRef.current.entries()) {
           try { clearTimeout(tmr); } catch {}
@@ -1045,6 +1084,9 @@ export function TradeProvider({ children }) {
         trades: tradesNow,
 
         lastResult,
+        resultQueue,
+        acknowledgeResult,
+        claimResultSound,
         openTrade,
         registerClosedTrade,
         bindEngine,
