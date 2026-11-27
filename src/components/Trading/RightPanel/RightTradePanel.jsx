@@ -258,7 +258,7 @@ function getPairIconSrc(raw) {
 const RightTradePanel = ({ onHoverAction }) => {
   const { t, i18n } = useTranslation(["trade", "common"]);
   const { t: tTradeHistory } = useTranslation("tradeHistory");
-  const { profile, user: authUser, loading: authLoading } = useTradingAuth();
+  const { profile, user: authUser, loading: authLoading, sessionReady } = useTradingAuth();
   const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
   const accountLocale = profile?.locale || i18n?.resolvedLanguage || undefined;
   const currencySymbol = getCurrencySymbol(accountCurrency);
@@ -418,6 +418,7 @@ const RightTradePanel = ({ onHoverAction }) => {
   }
 
   function handleTrade(direction) {
+    if (!sessionReady) return;
     if (tradingLocked) {
       console.warn("[MAINTENANCE] Trading locked:", maintenanceMessage);
       return;
@@ -480,6 +481,7 @@ const RightTradePanel = ({ onHoverAction }) => {
   }
 
   const buttonsDisabled =
+    !sessionReady ||
     tradingLocked ||
     !isMarketOpen ||
     !lastPrice ||
