@@ -75,6 +75,14 @@
   color: #9ca3af;
 }
 
+.amountWin {
+  color: #00ff9d;
+}
+
+.amountLoss {
+  color: #ff4d4d;
+}
+
 .center {
   font-size: 11px;
   color: #cbd5f5;
