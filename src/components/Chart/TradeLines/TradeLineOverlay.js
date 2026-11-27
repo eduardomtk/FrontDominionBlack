@@ -51,20 +51,25 @@ export function mount({ trade, container, series }) {
 
   const timeEl = el.querySelector(`.${styles.time}`);
   let destroyed = false;
+  let labelHeight = el.offsetHeight;
 
   const updatePosition = () => {
     if (destroyed) return;
 
     const y = series.priceToCoordinate(openPrice);
     if (y !== null && Number.isFinite(y)) {
-      if (isAxisOverlay) {
-        el.style.left = "0px";
-        el.style.right = "auto";
-        el.style.transform = `translateX(calc(-100%)) translateY(${y}px) translateY(-50%)`;
-      } else {
-        el.style.transform = `translateY(${y}px) translateY(-50%)`;
-      }
       el.style.display = "block";
+      if (isAxisOverlay) {
+        el.style.left = "auto";
+        el.style.right = "100%";
+      }
+
+      // Mantém o mesmo centro da linha, sem transformação subpixel do texto.
+      if (!labelHeight) labelHeight = el.offsetHeight;
+      const dpr = window.devicePixelRatio || 1;
+      const top = Math.round((y - labelHeight / 2) * dpr) / dpr;
+      const nextTop = `${top}px`;
+      if (el.style.top !== nextTop) el.style.top = nextTop;
     } else {
       el.style.display = "none";
     }
