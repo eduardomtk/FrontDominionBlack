@@ -55,9 +55,58 @@ function countryCodeFromCountryName(countryName) {
   }
 }
 
+// Validação no servidor; não depende apenas do relógio do dispositivo.
+const AUTH_CHECK_CACHE_MS = 4000;
+
+function authRejected(error) {
+  const status = Number(error?.status);
+  const code = String(error?.code || "").toLowerCase();
+  return status === 401 || status === 403 || [
+    "bad_jwt", "session_not_found", "session_expired", "user_not_found",
+    "refresh_token_not_found", "refresh_token_already_used", "user_banned",
+  ].includes(code) || error?.name === "AuthSessionMissingError";
+}
+
+function authClock() {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+async function validateServerSession(auth) {
+  const { data, error } = await auth.getSession();
+  if (error) return { session: null, error, terminal: authRejected(error) };
+  let candidate = data?.session;
+  if (!candidate?.access_token || !candidate?.user?.id) {
+    return { session: null, error: null, terminal: true };
+  }
+
+  let verified = await auth.getUser(candidate.access_token);
+  if (verified.error && authRejected(verified.error)) {
+    // Apenas uma tentativa explícita; o SDK controla a rotação do refresh token.
+    const renewed = await auth.refreshSession();
+    if (renewed.error) {
+      return { session: null, error: renewed.error, terminal: authRejected(renewed.error) };
+    }
+    const next = renewed.data?.session;
+    if (!next?.access_token || next.user?.id !== candidate.user.id) {
+      return { session: null, error: new Error("Sessão alterada durante validação"), terminal: false };
+    }
+    candidate = next;
+    verified = await auth.getUser(candidate.access_token);
+  }
+
+  if (verified.error) {
+    return { session: null, error: verified.error, terminal: authRejected(verified.error) };
+  }
+  if (verified.data?.user?.id !== candidate.user.id) {
+    return { session: null, error: new Error("Identidade da sessão não confirmada"), terminal: true };
+  }
+  return { session: { ...candidate, user: verified.data.user }, error: null, terminal: false };
+}
+
 export function TradingAuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionReady, setSessionReady] = useState(false);
 
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -69,10 +118,71 @@ export function TradingAuthProvider({ children }) {
 
   const user = session?.user ?? null;
 
-  const sessionRef = useRef(session);
-  useEffect(() => {
-    sessionRef.current = session;
-  }, [session]);
+  const sessionRef = useRef(null);
+  const sessionReadyRef = useRef(false);
+  const authEpochRef = useRef(0);
+  const authMountedRef = useRef(false);
+  const authCheckRef = useRef(null);
+  const authVerifiedRef = useRef(null);
+  const observedUidRef = useRef(undefined);
+
+  const ensureSession = useCallback(({ force = false } = {}) => {
+    if (!authMountedRef.current) return Promise.resolve(null);
+    const epoch = authEpochRef.current;
+    const pending = authCheckRef.current;
+    if (pending?.epoch === epoch) return pending.promise;
+
+    const cached = authVerifiedRef.current;
+    const age = cached ? authClock() - cached.at : Infinity;
+    if (!force && sessionReadyRef.current && cached &&
+        cached.token === sessionRef.current?.access_token &&
+        age >= 0 && age < AUTH_CHECK_CACHE_MS) {
+      return Promise.resolve(sessionRef.current);
+    }
+
+    const current = () => authMountedRef.current && authEpochRef.current === epoch;
+    const task = (async () => {
+      try {
+        const result = await validateServerSession(supabase.auth);
+        if (!current()) return null;
+        if (result.session) {
+          const next = result.session;
+          if (observedUidRef.current != null && observedUidRef.current !== next.user.id) return null;
+          observedUidRef.current = next.user.id;
+          sessionRef.current = next;
+          authVerifiedRef.current = { token: next.access_token, at: authClock() };
+          sessionReadyRef.current = true;
+          setSession(next);
+          setSessionReady(true);
+          return next;
+        }
+        authVerifiedRef.current = null;
+        sessionReadyRef.current = false;
+        setSessionReady(false);
+        if (result.error) console.warn("[TradingAuth] sessão não validada:", result.error.code || result.error.message);
+        // Falha transitória: mantém identidade e estado das operações em memória.
+        // Sessão ausente ou rejeitada definitivamente: deixa a rota exigir login.
+        if (result.terminal) {
+          sessionRef.current = null;
+          setSession(null);
+        }
+        return null;
+      } catch (error) {
+        if (current()) {
+          authVerifiedRef.current = null;
+          sessionReadyRef.current = false;
+          setSessionReady(false);
+          console.warn("[TradingAuth] validação indisponível:", error?.message);
+        }
+        return null;
+      } finally {
+        if (current()) setLoading(false);
+        if (authCheckRef.current?.epoch === epoch) authCheckRef.current = null;
+      }
+    })();
+    authCheckRef.current = { epoch, promise: task };
+    return task;
+  }, []);
 
   const lastUidRef = useRef(null);
 
@@ -161,14 +271,11 @@ export function TradingAuthProvider({ children }) {
     setProfileLoading(true);
 
     try {
-      let authEmail = user?.email || null;
-
-      try {
-        const { data: uData } = await supabase.auth.getUser();
-        if (uData?.user?.email) {
-          authEmail = uData.user.email;
-        }
-      } catch {}
+      const verifiedSession = await ensureSession({ force: true });
+      if (seq !== profileSeqRef.current || verifiedSession?.user?.id !== uid) {
+        return { data: null, error: new Error("Sessão não validada") };
+      }
+      const authEmail = verifiedSession.user.email || user?.email || null;
 
       const { data, error } = await supabase
         .from("profiles")
@@ -295,10 +402,12 @@ export function TradingAuthProvider({ children }) {
     } catch (e) {
       return { data: null, error: e };
     } finally {
-      if (seq === profileSeqRef.current) setProfileLoading(false);
-      setProfileBooted(true);
+      if (seq === profileSeqRef.current) {
+        setProfileLoading(false);
+        setProfileBooted(true);
+      }
     }
-  }, [user?.id, user?.email, mergeAuthEmailIntoProfile, writeProfileCache]);
+  }, [user?.id, user?.email, mergeAuthEmailIntoProfile, writeProfileCache, ensureSession]);
 
   const upsertProfile = useCallback(
     async (partial) => {
@@ -338,30 +447,77 @@ export function TradingAuthProvider({ children }) {
   );
 
   useEffect(() => {
-    let subscription = null;
+    authMountedRef.current = true;
+    let timer = null;
+    const queueCheck = () => {
+      if (timer !== null) clearTimeout(timer);
+      // Fora do callback do SDK: evita disputar o lock interno de autenticação.
+      timer = setTimeout(() => {
+        timer = null;
+        ensureSession({ force: true });
+      }, 0);
+    };
 
-    async function boot() {
-      try {
-        const { data, error } = await supabase.auth.getSession();
-        if (error) console.warn("[TradingAuth] getSession error:", error.message);
-        setSession(data?.session ?? null);
-      } finally {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!authMountedRef.current) return;
+      if (event === "INITIAL_SESSION") return; // boot abaixo valida a sessão.
+      const nextUid = nextSession?.user?.id ?? null;
+      if (event === "SIGNED_OUT" || !nextSession) {
+        authEpochRef.current += 1;
+        profileSeqRef.current += 1;
+        observedUidRef.current = null;
+        authVerifiedRef.current = null;
+        sessionReadyRef.current = false;
+        sessionRef.current = null;
+        setSession(null);
+        setSessionReady(false);
         setLoading(false);
+        return;
       }
 
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-        setSession(nextSession ?? null);
-      });
+      if (observedUidRef.current !== undefined && observedUidRef.current !== nextUid) {
+        authEpochRef.current += 1;
+        profileSeqRef.current += 1;
+        authVerifiedRef.current = null;
+        sessionReadyRef.current = false;
+        sessionRef.current = null;
+        setSession(null);
+        setSessionReady(false);
+        setProfile(null);
+        setLoading(true);
+      }
+      observedUidRef.current = nextUid;
 
-      subscription = listener?.subscription ?? null;
-    }
+      // Um token renovado pelo SDK é revalidado sem desmontar a plataforma.
+      if (sessionRef.current?.user?.id === nextUid &&
+          sessionRef.current?.access_token !== nextSession.access_token) {
+        authVerifiedRef.current = null;
+      }
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" ||
+          event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") {
+        if (authCheckRef.current?.epoch !== authEpochRef.current) queueCheck();
+      }
+    });
 
-    boot();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") queueCheck();
+    };
+    const onOnline = () => queueCheck();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("focus", onVisible);
+    ensureSession({ force: true });
 
     return () => {
-      subscription?.unsubscribe?.();
+      authMountedRef.current = false;
+      authEpochRef.current += 1;
+      if (timer !== null) clearTimeout(timer);
+      listener?.subscription?.unsubscribe?.();
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("focus", onVisible);
     };
-  }, []);
+  }, [ensureSession]);
 
   // ✅ quando autentica, hidrata profile imediatamente (cache) e revalida (refresh)
   // ✅ FIX DEFINITIVO: reset do latch somente quando user.id muda
@@ -595,6 +751,8 @@ export function TradingAuthProvider({ children }) {
       user,
       loading,
       isAuthenticated: Boolean(session),
+      sessionReady,
+      ensureSession,
 
       signIn,
       signUp,
@@ -617,6 +775,8 @@ export function TradingAuthProvider({ children }) {
     session,
     user,
     loading,
+    sessionReady,
+    ensureSession,
     profile,
     profileLoading,
     profileReady,
