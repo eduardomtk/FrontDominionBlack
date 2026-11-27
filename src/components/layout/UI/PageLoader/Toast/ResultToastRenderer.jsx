@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { useTrade } from "../../../../../context/TradeContext";
 import Toast from "./Toast";
 import { useTradingAuth } from "@/context/TradingAuthContext";
@@ -6,89 +6,42 @@ import { formatCurrency, normalizeCurrency } from "@/utils/currency";
 import SoundManager from "../../../../../sound/SoundManager";
 
 export default function ResultToastRenderer() {
-  const trade = useTrade();
+  const { resultQueue, acknowledgeResult, claimResultSound } = useTrade();
   const { profile } = useTradingAuth();
   const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
   const accountLocale = profile?.locale || undefined;
-  const lastResult = trade?.lastResult;
-  const clearLastResult = trade?.clearLastResult;
 
-  const [toast, setToast] = useState(null);
-
-  // 🔒 Blindagens absolutas
-  const lockRef = useRef(false);
-  const mountedRef = useRef(false);
-  const lastResultIdRef = useRef(null);
-  const timerRef = useRef(null);
+  // Exibe somente o primeiro resultado; os demais aguardam na fila do contexto.
+  const entry = resultQueue?.[0] ?? null;
+  const resultKey = entry?.key;
+  const result = entry?.result;
+  const isWin = result?.result === "WIN";
 
   useEffect(() => {
-    mountedRef.current = true;
-
-    return () => {
-      mountedRef.current = false;
-      lockRef.current = false;
-
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!mountedRef.current) return;
-    if (!lastResult) return;
-
-    // 🔒 impede duplicação absoluta
-    if (lockRef.current) return;
-    if (lastResultIdRef.current === lastResult.id) return;
-
-    lockRef.current = true;
-    lastResultIdRef.current = lastResult.id;
-
-    const isWin = lastResult.result === "WIN";
-    const value = Number(lastResult.profit || 0);
-
-    // 🔊 Som (1 única vez garantida)
+    if (!resultKey || !claimResultSound(resultKey)) return;
+    // Uma reprodução por resultado. SoundManager mantém mute, volume e unlock.
     try {
       isWin ? SoundManager.playWin() : SoundManager.playLoss();
     } catch (_) {}
+  }, [resultKey, isWin, claimResultSound]);
 
-    const duration = isWin ? 4000 : 1600;
+  if (!entry || !result) return null;
 
-    setToast({
-      type: isWin ? "win" : "loss",
-      message: isWin ? "WIN" : "LOSS",
-      subMessage: `${isWin ? "+" : "-"} ${formatCurrency(Math.abs(value), accountCurrency, accountLocale)}`,
-      duration,
-    });
-
-    // 🧹 limpa contexto apenas se existir
-    if (typeof clearLastResult === "function") {
-      clearLastResult();
-    }
-
-    // ⏱ reset absoluto (fallback; o Toast fecha e chama onClose)
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      if (!mountedRef.current) return;
-      lockRef.current = false;
-      setToast(null);
-    }, duration + 400); // folga pra animação de saída
-  }, [lastResult, clearLastResult, accountCurrency, accountLocale]);
-
-  if (!toast) return null;
+  // LOSS pode ter profit=0 no motor. A perda exibida é o valor investido.
+  const stake = Number(result.amount ?? NaN);
+  const value = isWin
+    ? Number(result.profit ?? 0)
+    : Number.isFinite(stake) ? stake : Number(result.profit ?? 0);
+  const duration = isWin ? 4000 : 1600;
 
   return (
     <Toast
-      type={toast.type}
-      message={toast.message}
-      subMessage={toast.subMessage}
-      duration={toast.duration}
-      onClose={() => {
-        lockRef.current = false;
-        setToast(null);
-      }}
+      key={resultKey}
+      type={isWin ? "win" : "loss"}
+      message={isWin ? "WIN" : "LOSS"}
+      subMessage={`${isWin ? "+" : "-"} ${formatCurrency(Math.abs(value), accountCurrency, accountLocale)}`}
+      duration={duration}
+      onClose={() => acknowledgeResult(resultKey)}
     />
   );
 }
