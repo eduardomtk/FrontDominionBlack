@@ -22,6 +22,9 @@ if (!localPreview && allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_P
     resolveDraft(localPreview||host,{url:env.VITE_SUPABASE_URL?.replace(/\/$/,''),key:env.VITE_SUPABASE_ANON_KEY}).catch(()=>null)
   ]).then(([{default:Preview},brand])=>{
     applyPreviewMetadata(document,brand);
+    if(brand && !localPreview && window.location.protocol==='https:'){
+      return import('./WhiteLabelAuthV72.jsx').then(({default:Auth})=>root.render(<Auth brand={brand} domain={host}/>));
+    }
     root.render(<Preview brand={brand} domain={localPreview||host} localPreview={Boolean(localPreview)}/>);
   }).catch(()=>root.render(<main style={{padding:32}}>Não foi possível carregar a prévia.</main>));
 }
