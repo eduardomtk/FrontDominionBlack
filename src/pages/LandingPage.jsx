@@ -224,9 +224,9 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
           <div className={styles.reviewsGrid}>
             {whiteLabel ? [
               ['Conta individual','Identidade e senha vinculadas a esta corretora.'],
-              ['Acesso protegido','Confirmação de endereço de e-mail antes de definir a senha.'],
+              ['Acesso protegido','Confirmação do e-mail antes de ativar a conta.'],
               ['Personalização','Marca, cores e canais de atendimento próprios.'],
-              ['Ambiente de teste','Sem depósitos, saques ou negociação nesta fase.']
+              ['Disponibilidade','Depósitos, saques e negociação ainda indisponíveis.']
             ].map(([title,desc]) => <div className={styles.reviewCard} key={title}><div className={styles.reviewHeader}><div className={styles.reviewName}>{title}</div></div><p>{desc}</p></div>) : <>
             <div className={styles.reviewCard}>
               <div className={styles.reviewHeader}>
@@ -536,7 +536,7 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
 
           <div className={styles.footerBottom}>
             <div className={styles.disclaimer}>
-              {whiteLabel ? <p>Ambiente de homologação por convite. Sem movimentação financeira. {domain}</p> : <>
+              {whiteLabel ? <p>Serviços financeiros ainda indisponíveis. {domain}</p> : <>
               <p>
                 <strong>{t("landing:footer.disclaimer_title")}</strong>
               </p>
