@@ -8,6 +8,7 @@ import { useBalance } from "@/context/BalanceContext";
 import { useTradingAuth } from "@/context/TradingAuthContext";
 import { supabase as legacySupabase } from "@/services/supabaseClient";
 import { blockedLegacyClient } from "@/tenantServicesV81.mjs";
+import { tenantWithdrawalView, tenantKycRow } from "@/tenantWalletV87.mjs";
 import pixLogo from "@/assets/Pix/logo_pix.png";
 import { formatCurrency, formatCurrencyValue, getCurrencySymbol, normalizeCurrency } from "@/utils/currency";
 
@@ -1058,7 +1059,17 @@ export default function WalletModal({
   const [kycStatus, setKycStatus] = useState(null);
   const kycPollRef = useRef(null);
   const fetchLatestKyc = async (uid) => {
-    if (tenantWallet) { setKycStatus(null); return null; }
+    if (tenantWallet) {
+      try {
+        const result = await tenantWallet.kycCommand("status");
+        const row = tenantKycRow(result, uid);
+        setKycStatus(row?.status ?? null);
+        return row;
+      } catch {
+        setKycStatus(null);
+        return null;
+      }
+    }
     if (!uid) return null;
     try {
       const { data, error } = await supabase
@@ -1109,13 +1120,13 @@ export default function WalletModal({
   }, [isOpen, user?.id, kycStatus]);
 
   const identityLegacyVerified = Boolean(profile?.kyc_verified || profile?.identity_verified || false);
-  const identityVerified = Boolean(kycStatus === "approved" || identityLegacyVerified);
+  const identityVerified = tenantWallet ? kycStatus === "approved" : Boolean(kycStatus === "approved" || identityLegacyVerified);
 
   // ✅ FIX micro-bug: só decide gate quando profileReady === true
   const canUseWithdrawScreen = useMemo(() => {
     if (!profileReady) return false;
-    return Boolean(profileComplete || (emailConfirmed && hasFilledPersonalData && identityVerified));
-  }, [profileReady, profileComplete, emailConfirmed, hasFilledPersonalData, identityVerified]);
+    return Boolean((!tenantWallet && profileComplete) || (emailConfirmed && hasFilledPersonalData && identityVerified));
+  }, [profileReady, profileComplete, emailConfirmed, hasFilledPersonalData, identityVerified, tenantWallet]);
 
   const withdrawNumber = useMemo(() => {
     const n = toNumberSafe(String(withdrawValue || "").replace(",", "."));
@@ -1138,7 +1149,12 @@ export default function WalletModal({
   // ✅ BÔNUS ATIVO / ROLLOVER (Bloqueio no front)
   // ==========================
   const fetchWithdrawLimits = async () => {
-    if (tenantWallet) { setWithdrawLimits({ok:true,cash:0,bonus:0,locked_cash:0,withdrawable_cash:0}); return null; }
+    if (tenantWallet) {
+      const limits = tenantWithdrawalView(tenantWallet.real, accountCurrency);
+      setWithdrawLimits(limits);
+      setWithdrawLimitsError(limits ? "" : "Não foi possível confirmar a carteira real.");
+      return limits;
+    }
     setWithdrawLimitsBusy(true);
     setWithdrawLimitsError("");
     try {
@@ -1249,6 +1265,13 @@ export default function WalletModal({
     void fetchWithdrawLimits();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, user?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !tenantWallet) return;
+    const limits = tenantWithdrawalView(tenantWallet.real, accountCurrency);
+    setWithdrawLimits(limits);
+    setWithdrawLimitsError(limits ? "" : "Não foi possível confirmar a carteira real.");
+  }, [isOpen, tenantWallet?.real, accountCurrency]);
 
   // ✅ Realtime prático do "Disponível / Bloqueado / Rollover"
   // - wallets realtime atualiza balances.REAL, mas o "withdrawable_cash" vem de RPC derivado
@@ -2263,7 +2286,8 @@ try { window.focus(); window.print(); } catch (e) {}
             </button>
           </div>
           <div className={`${styles.body} ${bodyScrollOn ? styles.bodyScroll : ""}`}>
-            {tenantWallet && tab !== "history" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>Movimentações financeiras ainda não habilitadas nesta corretora.</p>}
+            {tenantWallet && tab !== "history" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>Saldo real: {tenantWallet.real ? moneyText(tenantWallet.real.balance, tenantWallet.real.currency) : "Indisponível"}. Depósitos e saques ainda não habilitados.</p>}
+            {tenantWallet && tab === "history" && historyKindKey === "ops" && accountType === "DEMO" && <p role="note" style={{padding:"8px 16px",color:"#b8c5d5"}}>Últimas 100 operações da conta demo, conforme o período selecionado.</p>}
             {/* DEPÓSITO */}
             {tab === "deposit" && (
               <div className={styles.depositWrap}>
