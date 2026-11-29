@@ -354,6 +354,7 @@ function formatTimeLabel(timeValue, getMonth) {
 }
 
 function WorkspacePanes({
+  tenantScope, tenantLogo,
   runtimeChartKey,
   symbol,
   activeDrawingTool,
@@ -1881,8 +1882,8 @@ function WorkspacePanes({
   }, [hideCrosshair, showDomCrosshair]);
 
   const defaultChartBgUrl = useMemo(() => {
-    return `${import.meta.env.BASE_URL}backgrounds/trade_pro.jpg`;
-  }, []);
+    return tenantScope ? (tenantLogo || "") : `${import.meta.env.BASE_URL}backgrounds/trade_pro.jpg`;
+  }, [tenantScope, tenantLogo]);
 
   const getDrawingTransform = useCallback(() => {
     const chart = masterChart;
@@ -2114,7 +2115,7 @@ function WorkspacePanes({
   );
 }
 
-export default function ChartWorkspace() {
+export default function ChartWorkspace({ tenantScope = null, tenantLogo = null } = {}) {
   const { symbol, timeframe, setTimeframe, isPairPanelOpen, closePairPanel } = usePairUI();
 
   const indicatorsApi = useIndicators();
@@ -2137,6 +2138,7 @@ export default function ChartWorkspace() {
   const runtimeChartKey = `${String(symbol || "").toUpperCase()}|${tfNorm}`;
 
   const { onDrawingsChange, onDrawingsCommit, load: loadDrawingsNow } = useDrawingsPersistence({
+    tenantScope,
     symbol: String(symbol || "").toUpperCase(),
     timeframe: tfNorm,
     drawingsApiRef,
@@ -2144,6 +2146,7 @@ export default function ChartWorkspace() {
   });
 
   const { onIndicatorsChange, onIndicatorsCommit } = useIndicatorsPersistence({
+    tenantScope,
     symbol: String(symbol || "").toUpperCase(),
     timeframe: tfNorm,
     getIndicatorsState: () => indicatorsApi.instances,
@@ -2165,7 +2168,7 @@ export default function ChartWorkspace() {
       style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
     
       <PairSelectorButton />
-      <PairSelectorPanel isOpen={isPairPanelOpen} onClose={closePairPanel} />
+      <PairSelectorPanel tenantScope={tenantScope} isOpen={isPairPanelOpen} onClose={closePairPanel} />
 
       <FloatingToolbar onAction={handleToolbarAction} activeAction={activePanel} timeframe={tfNorm} />
 
@@ -2208,10 +2211,12 @@ export default function ChartWorkspace() {
         />
       )}
 
-      <PaneManagerProvider persist={true}>
+      <PaneManagerProvider persist={!tenantScope} initialPanes={tenantScope ? [] : null}>
         <WorkspacePanes
           key={runtimeChartKey}
           runtimeChartKey={runtimeChartKey}
+          tenantScope={tenantScope}
+          tenantLogo={tenantLogo}
           symbol={symbol}
           activeDrawingTool={activeDrawingTool}
           setActiveDrawingTool={setActiveDrawingTool}

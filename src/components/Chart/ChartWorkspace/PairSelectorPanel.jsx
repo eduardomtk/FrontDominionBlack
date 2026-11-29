@@ -231,9 +231,10 @@ function formatPayoutText(payoutPct, fallback = 92) {
   return `${fallback}%`;
 }
 
-export default function PairSelectorPanel({ isOpen, onClose }) {
+export default function PairSelectorPanel({ isOpen, onClose, tenantScope = null }) {
   const { t } = useTranslation("pairSelectorPanel");
 
+  const favoritesKey = tenantScope ? `${FAVORITES_KEY}:${tenantScope}` : FAVORITES_KEY;
   const [activeCategory, setActiveCategory] = useState(ASSET_TYPES.FOREX);
 
   const { setSymbol, addFloatingPairFromSelector, pairPanelSource } = usePairUI();
@@ -242,7 +243,7 @@ export default function PairSelectorPanel({ isOpen, onClose }) {
 
   const [favorites, setFavorites] = useState(() => {
     try {
-      const raw = localStorage.getItem(FAVORITES_KEY);
+      const raw = localStorage.getItem(favoritesKey);
       const arr = raw ? JSON.parse(raw) : [];
       return new Set(Array.isArray(arr) ? arr : []);
     } catch {
@@ -261,9 +262,9 @@ export default function PairSelectorPanel({ isOpen, onClose }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(FAVORITES_KEY, JSON.stringify(Array.from(favorites)));
+      localStorage.setItem(favoritesKey, JSON.stringify(Array.from(favorites)));
     } catch {}
-  }, [favorites]);
+  }, [favorites, favoritesKey]);
 
   useEffect(() => {
     if (!isOpen) return;

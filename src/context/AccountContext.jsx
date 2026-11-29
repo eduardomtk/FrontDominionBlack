@@ -3,7 +3,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { supabase } from "../services/supabaseClient";
 import { useTradingAuth } from "./TradingAuthContext";
 
-const AccountContext = createContext();
+export const AccountContext = createContext();
 
 function normalizeAccountType(v, fallback) {
   const t = String(v || fallback || "").toUpperCase();

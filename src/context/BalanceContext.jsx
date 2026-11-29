@@ -3,7 +3,7 @@ import { useAccount } from "./AccountContext";
 import { useTradingAuth } from "./TradingAuthContext";
 import { supabase } from "../services/supabaseClient";
 
-const BalanceContext = createContext();
+export const BalanceContext = createContext();
 
 function toNumberSafe(v) {
   const n = Number(v);

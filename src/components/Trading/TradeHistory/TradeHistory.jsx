@@ -2,6 +2,8 @@ import React, { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useTrade } from "../../../context/TradeContext";
 import styles from "./TradeHistory.module.css";
+import { useTradingAuth } from "@/context/TradingAuthContext";
+import { formatCurrency } from "@/utils/currency";
 import SoundManager from "@/sound/SoundManager.js";
 // ✅ i18n
 import { useTranslation } from "react-i18next";
@@ -16,6 +18,7 @@ const BOTTOM_BAR_PX = 26;
 export default function TradeHistory({ onClose, onOpenSummary }) {
   const { t } = useTranslation("tradeHistory");
   const { trades } = useTrade();
+  const { tenantDemo, profile } = useTradingAuth();
 
   const portalTarget = useMemo(() => {
     if (typeof document === "undefined") return null;
@@ -276,10 +279,11 @@ export default function TradeHistory({ onClose, onOpenSummary }) {
                 const isCall = tradeItem.direction === "CALL";
                 const directionLabel = isCall ? t("direction.call") : t("direction.put");
 
-                const amountText = `${isWin ? "+" : "-"} R$ ${formatBRL(
+                const refund = tenantDemo && tradeItem.result === "REFUND";
+                const amountText = refund ? "Reembolsada" : tenantDemo ? `${isWin ? "+" : "-"} ${formatCurrency(Math.abs(isWin ? profitValue : tradeItem.amount),profile.currency)}` : `${isWin ? "+" : "-"} R$ ${formatBRL(
                   Math.abs(isWin ? profitValue : tradeItem.amount)
                 )}`;
-                const stakeText = `R$ ${formatBRL(tradeItem.amount)}`;
+                const stakeText = tenantDemo ? formatCurrency(tradeItem.amount,profile.currency) : `R$ ${formatBRL(tradeItem.amount)}`;
 
                 return (
                   <div key={key} className={styles.item}>
@@ -318,7 +322,7 @@ export default function TradeHistory({ onClose, onOpenSummary }) {
 
                     <div className={styles.rightCol}>
                       <div className={styles.amountTop}>
-                        <span className={`${styles.amount} ${isWin ? styles.amountWin : styles.amountLoss}`}>
+                        <span className={`${styles.amount} ${refund ? "" : isWin ? styles.amountWin : styles.amountLoss}`}>
                           {amountText}
                         </span>
                       </div>

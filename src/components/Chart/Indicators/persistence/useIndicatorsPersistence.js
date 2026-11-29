@@ -47,16 +47,18 @@ export default function useIndicatorsPersistence({
   getIndicatorsState,
   applyIndicatorsState,
   clearIndicatorsInstant,
+  tenantScope = null,
 }) {
   // 🔸 mantemos sym/tf apenas para migração do legado v1 (pair+tf)
   const sym = useMemo(() => normalizePair(symbol), [symbol]);
   const tf = useMemo(() => normalizeTf(timeframe), [timeframe]);
 
-  const [userId, setUserId] = useState(null);
+  const [userId, setUserId] = useState(tenantScope);
 
   // ✅ bootUid: pego do localStorage SINCRONO no primeiro render (zero delay no F5)
   const [bootUid] = useState(() => {
     try {
+      if (tenantScope) return tenantScope;
       const v = (localStorage.getItem(LAST_UID_KEY) || "").trim();
       return v || null;
     } catch {
@@ -87,6 +89,7 @@ export default function useIndicatorsPersistence({
 
   // ✅ pega user (sem depender de contexts)
   useEffect(() => {
+    if (tenantScope) { setUserId(tenantScope); return; }
     let alive = true;
 
     (async () => {
@@ -112,7 +115,7 @@ export default function useIndicatorsPersistence({
         sub?.subscription?.unsubscribe?.();
       } catch {}
     };
-  }, []);
+  }, [tenantScope]);
 
   const stopDebounce = useCallback(() => {
     if (saveTimerRef.current) {
@@ -140,14 +143,14 @@ export default function useIndicatorsPersistence({
     } catch {}
 
     // ✅ salva o último uid logado para boot instantâneo no F5
-    if (userId) {
+    if (userId && !tenantScope) {
       try {
         localStorage.setItem(LAST_UID_KEY, String(userId));
       } catch {}
     }
 
     // supabase apenas se logado
-    if (!userId) return;
+    if (tenantScope || !userId) return;
 
     try {
       await supabase.from("user_indicators").upsert(
@@ -161,7 +164,7 @@ export default function useIndicatorsPersistence({
         { onConflict: "user_id,pair,timeframe" }
       );
     } catch {}
-  }, [getIndicatorsState, key, userId]);
+  }, [getIndicatorsState, key, userId, tenantScope]);
 
   const load = useCallback(async () => {
     if (!key) return;
@@ -196,7 +199,7 @@ export default function useIndicatorsPersistence({
               localStorage.setItem(key, JSON.stringify(parsedLegacy));
             } catch {}
             // salva no supabase (se logado)
-            if (userId) {
+            if (userId && !tenantScope) {
               try {
                 await supabase.from("user_indicators").upsert(
                   {
@@ -218,7 +221,7 @@ export default function useIndicatorsPersistence({
     }
 
     // 2) supabase (se logado)
-    if (!userId) return;
+    if (tenantScope || !userId) return;
 
     // 2.1) tenta GLOBAL primeiro
     try {
@@ -287,7 +290,7 @@ export default function useIndicatorsPersistence({
         );
       } catch {}
     } catch {}
-  }, [applyIndicatorsState, key, legacyKey, sym, tf, userId]);
+  }, [applyIndicatorsState, key, legacyKey, sym, tf, userId, tenantScope]);
 
   const scheduleSave = useCallback(() => {
     stopDebounce();

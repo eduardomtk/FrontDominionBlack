@@ -7,7 +7,7 @@ import { normalizeCurrency } from "@/utils/currency";
 // ✅ locale helpers
 import { getLocale as getStoredLocale, setLocale as setStoredLocale, localeFromCountry } from "@/i18n/locale";
 
-const TradingAuthContext = createContext(null);
+export const TradingAuthContext = createContext(null);
 
 const PROFILE_POLL_MS = 5000;
 

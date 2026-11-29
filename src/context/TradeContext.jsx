@@ -7,7 +7,7 @@ import { useTradingAuth } from "./TradingAuthContext";
 import { supabase } from "../services/supabaseClient";
 import { useMarketStore } from "@/stores/market.store";
 
-const TradeContext = createContext(null);
+export const TradeContext = createContext(null);
 const MAX_SIMULTANEOUS_TRADES = 3;
 
 const CLOSED_IDS_MAX = 5000;

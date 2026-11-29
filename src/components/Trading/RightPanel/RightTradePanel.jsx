@@ -258,7 +258,7 @@ function getPairIconSrc(raw) {
 const RightTradePanel = ({ onHoverAction }) => {
   const { t, i18n } = useTranslation(["trade", "common"]);
   const { t: tTradeHistory } = useTranslation("tradeHistory");
-  const { profile, user: authUser, loading: authLoading, sessionReady } = useTradingAuth();
+  const { profile, user: authUser, loading: authLoading, sessionReady, tenantDemo } = useTradingAuth();
   const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
   const accountLocale = profile?.locale || i18n?.resolvedLanguage || undefined;
   const currencySymbol = getCurrencySymbol(accountCurrency);
@@ -472,6 +472,7 @@ const RightTradePanel = ({ onHoverAction }) => {
       expirationTime,
       expirationLabel: time,
       timeframe: time,
+      ...(tenantDemo ? { quoteTimeframe: tf } : {}),
       openPrice: lastPrice,
       account: accountType,
       status: "OPEN",
@@ -807,7 +808,8 @@ const RightTradePanel = ({ onHoverAction }) => {
                   const iconSrc = getPairIconSrc(rawAsset);
                   const isCall = tradeItem.direction === "CALL";
 
-                  const amountText = `${isWin ? "+" : "-"} ${formatCurrency(
+                  const refund = tenantDemo && tradeItem.result === "REFUND";
+                  const amountText = refund ? "Reembolsada" : `${isWin ? "+" : "-"} ${formatCurrency(
                     Math.abs(isWin ? profitValue : tradeItem.amount),
                     accountCurrency,
                     accountLocale,
@@ -848,7 +850,7 @@ const RightTradePanel = ({ onHoverAction }) => {
                       </div>
 
                       <div className={styles.mobileHistoryRight}>
-                        <div className={`${styles.mobileHistoryAmount} ${isWin ? styles.mobileWin : styles.mobileLoss}`}>
+                        <div className={`${styles.mobileHistoryAmount} ${refund ? "" : isWin ? styles.mobileWin : styles.mobileLoss}`}>
                           {amountText}
                         </div>
                         <div className={styles.mobileHistoryMeta}>

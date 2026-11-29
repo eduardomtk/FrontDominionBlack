@@ -14,7 +14,7 @@ import { supabase } from "@/services/supabaseClient";
  * Horários são aplicados com base no relógio do SERVIDOR (get_server_time()).
  */
 
-const MarketConfigContext = createContext(null);
+export const MarketConfigContext = createContext(null);
 
 function normalizeSymbol(v) {
   return String(v || "").trim().toUpperCase().replace(/\s+/g, "");

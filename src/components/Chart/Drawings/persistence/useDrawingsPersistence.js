@@ -96,6 +96,7 @@ export default function useDrawingsPersistence({
   timeframe,
   drawingsApiRef,
   chartInstanceKey = "",
+  tenantScope = null,
 }) {
   const sym = useMemo(() => normalizePair(symbol), [symbol]);
   const tf = useMemo(() => normalizeTf(timeframe), [timeframe]);
@@ -103,8 +104,8 @@ export default function useDrawingsPersistence({
   const PAIR_SCOPE_TF = "__PAIR__";
   const REMOTE_SCOPE = "pair";
 
-  const [userId, setUserId] = useState(null);
-  const [authResolved, setAuthResolved] = useState(false);
+  const [userId, setUserId] = useState(tenantScope);
+  const [authResolved, setAuthResolved] = useState(Boolean(tenantScope));
 
   const saveTimerRef = useRef(0);
   const lastLoadTargetRef = useRef("");
@@ -128,6 +129,7 @@ export default function useDrawingsPersistence({
   }, [authResolved, userId, sym, tf]);
 
   useEffect(() => {
+    if (tenantScope) { setUserId(tenantScope); setAuthResolved(true); return; }
     let alive = true;
 
     (async () => {
@@ -154,7 +156,7 @@ export default function useDrawingsPersistence({
         sub?.subscription?.unsubscribe?.();
       } catch {}
     };
-  }, []);
+  }, [tenantScope]);
 
   const stopDebounce = useCallback(() => {
     if (saveTimerRef.current) {
@@ -228,7 +230,7 @@ export default function useDrawingsPersistence({
 
   const persistRemotePayload = useCallback(
     async (payloadArr) => {
-      if (!userId || !sym) return;
+      if (tenantScope || !userId || !sym) return;
 
       const cleanPayload = Array.isArray(payloadArr) ? payloadArr : [];
 
@@ -281,7 +283,7 @@ export default function useDrawingsPersistence({
         console.warn("[Drawings] persist exception:", e?.message || e);
       }
     },
-    [userId, sym]
+    [userId, sym, tenantScope]
   );
 
   const load = useCallback(async () => {
@@ -294,7 +296,7 @@ export default function useDrawingsPersistence({
     let localSavedAt = 0;
 
     try {
-      if (userId) {
+      if (userId && !tenantScope) {
         const anonKey = `drawings:v2:anon:${sym}:${PAIR_SCOPE_TF}`;
         const ownRaw = localStorage.getItem(key);
         const anonRaw = ownRaw ? null : localStorage.getItem(anonKey);
@@ -317,7 +319,7 @@ export default function useDrawingsPersistence({
       localSavedAt = Number(localEntry?.savedAt || 0) || 0;
     } catch {}
 
-    if (!userId) {
+    if (tenantScope || !userId) {
       endProgrammaticHydrationSoon();
       return;
     }
@@ -369,7 +371,7 @@ export default function useDrawingsPersistence({
     legacyKeys,
     sym,
     tf,
-    userId,
+    userId, tenantScope,
   ]);
 
   const saveNow = useCallback(async () => {

@@ -97,7 +97,7 @@ function inferCategoryMeta(pair) {
 }
 /* ========================================================= */
 
-const Header = ({ pairPanelRef, onOpenWallet }) => {
+const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => {
   const { t } = useTranslation(["header", "common"]);
 
   const navigate = useNavigate();
@@ -729,6 +729,7 @@ const Header = ({ pairPanelRef, onOpenWallet }) => {
 
   const openProfileModal = (initial = "perfil") => {
     setProfileOpen(false);
+    if (onTenantProfile) { onTenantProfile(initial); return; }
     setProfileModalTab(initial);
     setProfileModalOpen(true);
   };
@@ -934,7 +935,7 @@ const Header = ({ pairPanelRef, onOpenWallet }) => {
       <header className={styles.header}>
         <div className={styles.leftGroup}>
           <div className={styles.logo}>
-            <BrandLogo />
+            {tenantMark || <BrandLogo />}
           </div>
 
           <div className={styles.floatingPairsContainer}>
@@ -1092,12 +1093,12 @@ const Header = ({ pairPanelRef, onOpenWallet }) => {
         user={panelUser}
       />
 
-      <ProfileModal
+      {!onTenantProfile && <ProfileModal
         isOpen={profileModalOpen}
         initialTab={profileModalTab}
         onClose={() => setProfileModalOpen(false)}
         onComplete={() => {}}
-      />
+      />}
     </>
   );
 };
