@@ -21,9 +21,9 @@ if (!localPreview && allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_P
   Promise.all([import('./TenantLoadingV75.jsx'),import('./tenantBootV75.mjs'),import('./brandV74.mjs')]).then(async ([{default:Loading},boot,assetsApi])=>{
     let storage;try{storage=window.sessionStorage;}catch{}
     root.render(<Loading brand={boot.readBootBrand(storage,domain)}/>);
-    const [brand,assets]=await Promise.all([resolveDraft(domain,options).catch(()=>null),assetsApi.loadAssets(domain,options).catch(()=>({}))]);
+    const [brand,assets,content]=await Promise.all([resolveDraft(domain,options).catch(()=>null),assetsApi.loadAssets(domain,options).catch(()=>({})),assetsApi.loadContent(domain,options).catch(()=>({}))]);
     if(!brand){boot.clearBootBrand(storage,domain);applyPreviewMetadata(document,null);root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Plataforma indisponível. Atualize a página.</main>);return;}
-    const full={...brand,assets};
+    const full={...brand,assets,content};
     applyPreviewMetadata(document,full);assetsApi.applyBrandIcon(document,full);boot.rememberBootBrand(storage,domain,full);root.render(<Loading brand={full}/>);
     if(!localPreview&&window.location.protocol==='https:'){
       // Public contact lookup is optional; neither it nor cached data changes authorization.

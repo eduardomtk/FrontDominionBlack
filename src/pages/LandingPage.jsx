@@ -1,3 +1,5 @@
+import {TenantMark,tenantTheme,tenantCopy} from "../TenantBrandV75.jsx";
+import {validImage} from "../brandV74.mjs";
 import { Link } from "react-router-dom";
 import styles from "./LandingPage.module.css";
 import { useTranslation } from "react-i18next";
@@ -5,15 +7,12 @@ import { useMemo, useRef, useState, useEffect } from "react";
 
 // ✅ Logo premium (coroa no D + recortes)
 import BrandLogo from "../components/BrandLogo/BrandLogo.jsx";
-import {TenantMark, TenantLink, tenantTheme, tenantCopy} from '../TenantBrandV75.jsx';
-import {validImage} from '../brandV74.mjs';
 
-export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
-  const { t: legacyT, i18n } = useTranslation(["common", "landing"]);
-  const copy = useMemo(() => whiteLabel ? tenantCopy(whiteLabel) : null,[whiteLabel]);
-  const t = whiteLabel ? (key => copy[key] ?? '') : legacyT;
-  const Mark = whiteLabel ? TenantMark : BrandLogo;
-  const PageLink = whiteLabel ? TenantLink : Link;
+export default function LandingPage({whiteLabel=null,domain=""}={}) {
+  const { t:originalT, i18n } = useTranslation(["common", "landing"]);
+  const copy=useMemo(()=>whiteLabel?tenantCopy(whiteLabel):null,[whiteLabel]);
+  const t=whiteLabel?(key=>copy[key]??String(originalT(key)).replaceAll("Dominion Black",whiteLabel.name).replaceAll("dominionblack.com",domain)):originalT;
+  const Mark=whiteLabel?TenantMark:BrandLogo;
   const [openFaq, setOpenFaq] = useState(null);
 
   // ✅ Language selector (dropdown)
@@ -90,14 +89,10 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
   const onNavNoop = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (whiteLabel) {
-      const id = e.currentTarget.dataset.section;
-      if (id) document.getElementById(id)?.scrollIntoView({behavior:'smooth'});
-    }
   };
 
   return (
-    <div className={`${styles.page}${whiteLabel ? " wl75-shared" : ""}`} style={whiteLabel ? tenantTheme(whiteLabel) : undefined}>
+    <div className={`${styles.page}${whiteLabel?" wl75-shared":""}`} style={whiteLabel?tenantTheme(whiteLabel):undefined}>
       {/* BACKGROUND EFFECTS */}
       <div className={styles.bgImage} aria-hidden="true" />
       <div className={styles.gridOverlay} aria-hidden="true" />
@@ -106,31 +101,31 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
       {/* HEADER */}
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <div className={styles.brandLogoWrap} aria-label={whiteLabel?.name || "Dominion Black"}>
+          <div className={styles.brandLogoWrap} aria-label={whiteLabel?.name||"Dominion Black"}>
             <Mark brand={whiteLabel} className={styles.brandLogoHeader} />
           </div>
 
-          <PageLink to="/login" className={styles.mobileLoginBtn}>
+          <Link to="/login" className={styles.mobileLoginBtn}>
             {t("common:login")}
-          </PageLink>
+          </Link>
 
           <nav className={styles.nav}>
             {/* ✅ Display-only actions (no navigation, no fallback) */}
-            <button type="button" className={styles.navLink} data-section="inicio" onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} onClick={onNavNoop}>
               {t("landing:nav.start")}
             </button>
-            <button type="button" className={styles.navLink} data-section="detalhes" onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} onClick={onNavNoop}>
               {t("landing:nav.awards")}
             </button>
-            <button type="button" className={styles.navLink} data-section="beneficios" onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} onClick={onNavNoop}>
               {t("landing:nav.benefits")}
             </button>
-            <button type="button" className={styles.navLink} data-section="como-comecar" onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} onClick={onNavNoop}>
               {t("landing:nav.how")}
             </button>
 
             {/* ✅ Language selector dropdown */}
-            {!whiteLabel && <div className={styles.langWrap} ref={langRef}>
+            <div className={styles.langWrap} ref={langRef}>
               <button
                 type="button"
                 className={styles.langSelector}
@@ -172,14 +167,13 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
               )}
             </div>
 
-            }
             <div className={styles.authButtons}>
-              <PageLink to="/login" className={styles.loginLink}>
+              <Link to="/login" className={styles.loginLink}>
                 {t("common:login")}
-              </PageLink>
-              <PageLink to="/register" className={styles.headerCta}>
+              </Link>
+              <Link to="/register" className={styles.headerCta}>
                 {t("landing:nav.register")}
-              </PageLink>
+              </Link>
             </div>
           </nav>
         </div>
@@ -187,7 +181,7 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
 
       <main className={styles.container}>
         {/* HERO SECTION */}
-        <section id="inicio" className={styles.hero}>
+        <section className={styles.hero}>
           <div className={styles.heroContent}>
             <div className={styles.badge}>{t("landing:hero.badge")}</div>
             <h1 className={styles.heroTitle}>
@@ -201,33 +195,28 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
               <span className={styles.greenText}>{t("landing:hero.subtitle_b")}</span>{" "}
               {t("landing:hero.subtitle_c")}
             </p>
-            <PageLink to="/register" className={styles.mainBtn}>
+            <Link to="/register" className={styles.mainBtn}>
               {t("landing:hero.cta")}
-            </PageLink>
+            </Link>
           </div>
 
           <div className={styles.heroImageWrapper}>
             <img
-              src={whiteLabel && validImage(whiteLabel.assets?.hero) ? whiteLabel.assets.hero : "/assets/landing/laptop.png"}
+              src={whiteLabel&&validImage(whiteLabel.assets?.hero)?whiteLabel.assets.hero:"/assets/landing/laptop.png"}
               alt={t("landing:hero.img_alt")}
               className={styles.laptopImg}
               loading="eager"
             />
-            {!whiteLabel && <div className={styles.heroHands} aria-hidden="true" />}
-            {whiteLabel && !validImage(whiteLabel.assets?.hero) && <small className="wl75-reference">Imagem de referência da interface Dominion Black · não é conta ativa.</small>}
+            <div className={styles.heroHands} aria-hidden="true" />
+            {whiteLabel&&!validImage(whiteLabel.assets?.hero)&&<small className="wl75-reference">Imagem de referência da interface.</small>}
           </div>
         </section>
 
         {/* REVIEWS SECTION */}
-        <section id="detalhes" className={styles.reviewsSection}>
+        <section className={styles.reviewsSection}>
           <h2 className={styles.sectionTitle}>{t("landing:reviews.title")}</h2>
           <div className={styles.reviewsGrid}>
-            {whiteLabel ? [
-              ['Conta individual','Identidade e senha vinculadas a esta corretora.'],
-              ['Acesso protegido','Confirmação do e-mail antes de ativar a conta.'],
-              ['Personalização','Marca, cores e canais de atendimento próprios.'],
-              ['Disponibilidade','Depósitos, saques e negociação ainda indisponíveis.']
-            ].map(([title,desc]) => <div className={styles.reviewCard} key={title}><div className={styles.reviewHeader}><div className={styles.reviewName}>{title}</div></div><p>{desc}</p></div>) : <>
+            {whiteLabel ? (whiteLabel.content?.reviews?.length ? whiteLabel.content.reviews.map((r,i)=><div key={i} className={styles.reviewCard}><div className={styles.reviewHeader}>{validImage(whiteLabel.assets?.['review'+(r.slot+1)])&&<img className={styles.avatarImg} src={whiteLabel.assets['review'+(r.slot+1)]} alt={r.name} loading="lazy"/>}<div><div className={styles.reviewName}>{r.name}</div><div className={styles.reviewDate}>{r.date}</div><div className={styles.stars}>{'★'.repeat(r.stars)}</div></div></div><p>{r.text}</p></div>) : <p>Nenhuma avaliação publicada.</p>) : <>
             <div className={styles.reviewCard}>
               <div className={styles.reviewHeader}>
                 <img
@@ -295,12 +284,12 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
               </div>
               <p>{t("landing:reviews.items.3.text")}</p>
             </div>
-          </>}
+            </>}
           </div>
         </section>
 
         {/* FEATURES SECTION */}
-        <section id="beneficios" className={styles.featuresSection}>
+        <section className={styles.featuresSection}>
           <h2 className={styles.sectionTitle}>
             {t("landing:features.title_a")}{" "}
             <span className={styles.greenText}>{t("landing:features.title_b")}</span>
@@ -317,9 +306,9 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
           </div>
 
           <div className={styles.ctaCenter}>
-            <PageLink to="/register" className={styles.mainBtn}>
+            <Link to="/register" className={styles.mainBtn}>
               {t("landing:features.cta")}
-            </PageLink>
+            </Link>
           </div>
         </section>
 
@@ -342,10 +331,10 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
                     return (
                       <div key={`count_${idx}`} className={`${styles.cxAtvs} ${styles.cxAtvsLast}`}>
                         <h2 className={styles.countH1}>
-                          <strong>{whiteLabel ? "Exemplos" : "+50"}</strong>
+                          <strong>{whiteLabel?"—":"+50"}</strong>
                           <br />
                           <span className={styles.greenText}>
-                            <strong>{whiteLabel ? "VISUAIS" : "ATIVOS"}</strong>
+                            <strong>{whiteLabel?"ATIVOS":"ATIVOS"}</strong>
                           </span>
                         </h2>
                       </div>
@@ -369,7 +358,7 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
         </section>
 
         {/* HOW IT WORKS SECTION */}
-        <section id="como-comecar" className={styles.howItWorksSection}>
+        <section className={styles.howItWorksSection}>
           <h2 className={styles.sectionTitle}>
             {t("landing:steps.title_a")}{" "}
             <span className={styles.greenText}>{t("landing:steps.title_b")}</span>
@@ -409,9 +398,9 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
           </div>
 
           <div className={styles.ctaCenter}>
-            <PageLink to="/register" className={styles.mainBtnSmall}>
+            <Link to="/register" className={styles.mainBtnSmall}>
               {t("landing:steps.cta")}
-            </PageLink>
+            </Link>
           </div>
         </section>
 
@@ -429,16 +418,16 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
                 <p className={styles.parallaxText}>
                   {t("landing:trade.p_a")} {t("landing:trade.p_b")}
                 </p>
-                <PageLink to="/register" className={styles.mainBtn}>
+                <Link to="/register" className={styles.mainBtn}>
                   {t("landing:trade.cta")}
-                </PageLink>
+                </Link>
               </div>
             </div>
           </div>
         </section>
 
         {/* FAQ SECTION */}
-        <section id="faq" className={styles.faqSection}>
+        <section className={styles.faqSection}>
           <h2 className={styles.sectionTitle}>
             {t("landing:faq.title_a")}{" "}
             <span className={styles.greenText}>{t("landing:faq.title_b")}</span>
@@ -470,11 +459,6 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
               <Mark brand={whiteLabel} className={styles.brandLogoFooter} />
             </div>
 
-            {whiteLabel ? <>
-              <div className={styles.footerColumn}><h4>Plataforma</h4><a href="#inicio">Início</a><a href="#beneficios">Benefícios</a><a href="#como-comecar">Como começar</a></div>
-              <div className={styles.footerColumn}><h4>Área de cliente</h4><PageLink to="/login">Entrar</PageLink><PageLink to="/register">Cadastro</PageLink><PageLink to="/forgot-password">Recuperar senha</PageLink></div>
-              <div className={styles.footerColumn}><h4>Atendimento</h4><a href="#faq">Perguntas frequentes</a>{whiteLabel.support && <a href={`mailto:${whiteLabel.support}`}>{whiteLabel.support}</a>}</div>
-            </> : <>
             <div className={styles.footerColumn}>
               <h4>{t("landing:footer.nav_title")}</h4>
               <a href="#" className={styles.footerLink} onClick={onNavNoop}>
@@ -496,47 +480,45 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
 
             <div className={styles.footerColumn}>
               <h4>{t("landing:footer.follow_title")}</h4>
-              <a href="#">Instagram</a>
-              <a href="#">Twitter</a>
+              <a href={whiteLabel?.content?.instagram||"#"} onClick={whiteLabel&&!whiteLabel.content?.instagram?onNavNoop:undefined}>Instagram</a>
+              <a href={whiteLabel?.content?.twitter||"#"} onClick={whiteLabel&&!whiteLabel.content?.twitter?onNavNoop:undefined}>Twitter</a>
             </div>
 
             <div className={styles.footerColumn}>
               <h4>{t("landing:footer.support_title")}</h4>
               <a
-                href="/legal/Politica_anti_fraude_e_lavagem_de_dinheiro.pdf"
+                href={whiteLabel?"/aml":"/legal/Politica_anti_fraude_e_lavagem_de_dinheiro.pdf"}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {t("landing:footer.legal_docs")}
               </a>
               <a
-                href="/legal/Termos_de_Uso_Oficial.pdf"
+                href={whiteLabel?"/terms":"/legal/Termos_de_Uso_Oficial.pdf"}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {t("landing:footer.terms")}
               </a>
               <a
-                href="/legal/Ordem_Execution_Policy.pdf"
+                href={whiteLabel?"/execution":"/legal/Ordem_Execution_Policy.pdf"}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {t("landing:footer.execution")}
               </a>
               <a
-                href="/legal/Privacy_Policy.pdf"
+                href={whiteLabel?"/privacy":"/legal/Privacy_Policy.pdf"}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {t("landing:footer.privacy")}
               </a>
             </div>
-            </>}
           </div>
 
           <div className={styles.footerBottom}>
             <div className={styles.disclaimer}>
-              {whiteLabel ? <p>Serviços financeiros ainda indisponíveis. {domain}</p> : <>
               <p>
                 <strong>{t("landing:footer.disclaimer_title")}</strong>
               </p>
@@ -544,7 +526,6 @@ export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
               <p>{t("landing:footer.disclaimer_p2")}</p>
               <p>{t("landing:footer.disclaimer_p3")}</p>
               <p>{t("landing:footer.support_email")}</p>
-              </>}
             </div>
             <p className={styles.copyright}>{t("landing:footer.copyright")}</p>
           </div>

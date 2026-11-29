@@ -1,0 +1,5 @@
+.wl77-overlay{position:fixed;inset:0;z-index:10000;background:#000b;display:grid;place-items:center;padding:20px;color:#fff}.wl77-dialog{width:min(100%,430px);max-height:95dvh;overflow:auto;background:#101722;border:1px solid #303b4d;border-radius:18px;padding:28px;box-shadow:0 20px 60px #0009}.wl77-dialog h2{margin:0 0 12px}.wl77-dialog p{overflow-wrap:anywhere}.wl77-document{max-width:900px;margin:0 auto;padding:48px 24px;color:#fff;background:#090e15;min-height:100vh;line-height:1.7}.wl77-document a{color:#87bfff}.wl75-shared [class*="reviewCard"] [class*="avatarImg"]{object-fit:cover}
+
+.wl77-scroll{width:100%;height:100%;overflow:auto;position:relative;background:#000}.wl77-scroll .wl75-shared .wl74-brand{white-space:nowrap;max-width:100%}.wl77-scroll .wl75-shared .wl74-brand strong{font-size:clamp(12px,1.2vw,20px);white-space:normal;max-width:190px;overflow-wrap:anywhere}.wl77-scroll .wl75-shared .wl74-brand img{height:1.38em;max-width:100%;object-fit:contain}.wl77-scroll .wl75-auth{min-height:100%}
+
+.wl77-scroll .wl75-auth [class*="brandRow"]{display:none}
