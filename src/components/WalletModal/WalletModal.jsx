@@ -6,7 +6,8 @@ import SoundManager from "@/sound/SoundManager.js";
 import { useAccount } from "@/context/AccountContext";
 import { useBalance } from "@/context/BalanceContext";
 import { useTradingAuth } from "@/context/TradingAuthContext";
-import { supabase } from "@/services/supabaseClient";
+import { supabase as legacySupabase } from "@/services/supabaseClient";
+import { blockedLegacyClient } from "@/tenantServicesV81.mjs";
 import pixLogo from "@/assets/Pix/logo_pix.png";
 import { formatCurrency, formatCurrencyValue, getCurrencySymbol, normalizeCurrency } from "@/utils/currency";
 
@@ -303,7 +304,9 @@ export default function WalletModal({
    * Container opcional do portal. Se não vier, cai no document.body.
    */
   portalContainer = null,
+  tenantWallet = null,
 }) {
+  const supabase = tenantWallet ? blockedLegacyClient : legacySupabase;
   const { accountType } = useAccount();
   const { balances, credit, debit } = useBalance();
   
@@ -720,6 +723,7 @@ export default function WalletModal({
   // ✅ BÔNUS: validação real (bonus_codes + bonus_usages)
   // ==========================
   const validateBonusCode = async ({ codeRaw, amount }) => {
+    if (tenantWallet) throw new Error("Bônus indisponível nesta corretora.");
     const uid = user?.id || null;
     const code = safeUpper(codeRaw);
     if (!code) throw new Error("Digite um código promocional.");
@@ -780,6 +784,7 @@ export default function WalletModal({
   };
 
   const startDeposit = async () => {
+    if (tenantWallet) { setDepositError("Meio de pagamento ainda não configurado."); return; }
     if (!canDeposit) return;
     // ✅ FIX micro-bug: evitar gerar PIX com profile ainda "não pronto"
     // (isso impedia/bugava CPF/email em alguns instantes de abertura)
@@ -1053,6 +1058,7 @@ export default function WalletModal({
   const [kycStatus, setKycStatus] = useState(null);
   const kycPollRef = useRef(null);
   const fetchLatestKyc = async (uid) => {
+    if (tenantWallet) { setKycStatus(null); return null; }
     if (!uid) return null;
     try {
       const { data, error } = await supabase
@@ -1132,6 +1138,7 @@ export default function WalletModal({
   // ✅ BÔNUS ATIVO / ROLLOVER (Bloqueio no front)
   // ==========================
   const fetchWithdrawLimits = async () => {
+    if (tenantWallet) { setWithdrawLimits({ok:true,cash:0,bonus:0,locked_cash:0,withdrawable_cash:0}); return null; }
     setWithdrawLimitsBusy(true);
     setWithdrawLimitsError("");
     try {
@@ -1153,6 +1160,7 @@ export default function WalletModal({
 
 
   async function syncPendingDepositStatus(depositId, { moveToProcessing = false } = {}) {
+    if (tenantWallet) return null;
     const id = String(depositId || depositInfo?.depositId || '').trim();
     if (!id || !user?.id) return null;
 
@@ -1204,6 +1212,7 @@ export default function WalletModal({
   }
 
   const fetchActiveBonusUsage = async (uid) => {
+    if (tenantWallet) { setBonusUsage(null); return null; }
     if (!uid) return null;
     setBonusUsageBusy(true);
     setBonusUsageError("");
@@ -1305,6 +1314,7 @@ export default function WalletModal({
     const uid = user?.id;
     if (!uid) return;
     if (tab !== "withdraw") return;
+    if (tenantWallet) return;
     // (mantém realtime e refresh após a hidratação inicial)
     cleanupBonusRealtime();
     const ch = supabase
@@ -1560,6 +1570,11 @@ const hasActiveBonusLock = useMemo(() => {
       setHistoryLoading(true);
       setHistoryError("");
       const range = resolvedRange || { from: null, to: null };
+      if (tenantWallet) {
+        const rows = accountType === "DEMO" ? tenantWallet.history : [];
+        setHistoryRows((rows || []).filter(r => (!range.from || Date.parse(r.opened_at) >= range.from.getTime()) && (!range.to || Date.parse(r.opened_at) <= range.to.getTime())).map(r => mapOpRow({...r, created_at:r.opened_at, currency:accountCurrency, account_type:"DEMO", payout:Number(r.amount)+Number(r.profit)})));
+        return;
+      }
       const [depRes, wRes, opsRes, ledgerRes] = await Promise.all([
         supabase.from("deposits").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(500),
         supabase.from("withdrawals").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(500),
@@ -1589,7 +1604,7 @@ const hasActiveBonusLock = useMemo(() => {
     } finally {
       setHistoryLoading(false);
     }
-  }, [user?.id, accountType, resolvedRange, t]);
+  }, [user?.id, accountType, resolvedRange, t, tenantWallet]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1607,6 +1622,7 @@ const hasActiveBonusLock = useMemo(() => {
       historyRtRef.current = null;
     }
     void loadHistory();
+    if (tenantWallet) return;
     const ch = supabase
       .channel(`wallet:history:rt:${uid}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "deposits", filter: `user_id=eq.${uid}` }, () => {
@@ -1972,6 +1988,7 @@ try { window.focus(); window.print(); } catch (e) {}
   }, [withdrawCancelBusy]);
 
   const confirmWithdrawCancel = useCallback(async () => {
+    if (tenantWallet) return;
     const withdrawId = String(withdrawCancelTarget?.id || "").trim();
     if (!withdrawId || withdrawCancelBusy) return;
 
@@ -2095,6 +2112,7 @@ try { window.focus(); window.print(); } catch (e) {}
   // ✅ SOLICITAR SAQUE REAL (RPC)
   // ==========================
   const withdrawRequest = async () => {
+    if (tenantWallet) { setWithdrawError("Saques ainda não habilitados."); return; }
     SoundManager.uiClick();
     if (!canWithdrawSubmit) return;
     setWithdrawError("");
@@ -2245,6 +2263,7 @@ try { window.focus(); window.print(); } catch (e) {}
             </button>
           </div>
           <div className={`${styles.body} ${bodyScrollOn ? styles.bodyScroll : ""}`}>
+            {tenantWallet && tab !== "history" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>Movimentações financeiras ainda não habilitadas nesta corretora.</p>}
             {/* DEPÓSITO */}
             {tab === "deposit" && (
               <div className={styles.depositWrap}>
@@ -2339,7 +2358,7 @@ try { window.focus(); window.print(); } catch (e) {}
                                 type="button"
                                 className={`${styles.promoApplyBtn} ${!String(promoCode || "").trim() || promoBusy ? styles.disabled : ""}`}
                                 onClick={applyPromo}
-                                disabled={!String(promoCode || "").trim() || promoBusy}
+                                disabled={!!tenantWallet || !String(promoCode || "").trim() || promoBusy}
                               >
                                 {promoBusy ? t("wallet:common.applying") : t("wallet:common.apply")}
                               </button>
@@ -2410,7 +2429,7 @@ try { window.focus(); window.print(); } catch (e) {}
                           if (!canDeposit || depositBusy) return;
                           return startDeposit();
                         }}
-                        disabled={!canDeposit || depositBusy}
+                        disabled={!!tenantWallet || !canDeposit || depositBusy}
                       >
                         {depositBusy ? t("wallet:deposit.generating") : t("wallet:deposit.deposit")}
                       </button>
@@ -2698,7 +2717,7 @@ try { window.focus(); window.print(); } catch (e) {}
                           type="button"
                           className={`${styles.withdrawBtn} ${!canWithdrawSubmit ? styles.disabled : ""}`}
                           onClick={withdrawRequest}
-                          disabled={!canWithdrawSubmit}
+                          disabled={!!tenantWallet || !canWithdrawSubmit}
                         >
                           {withdrawBusy ? t("wallet:withdraw.requesting") : t("wallet:withdraw.request")}
                         </button>

@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import styles from "./ProfileModal.module.css";
 import SoundManager from "@/sound/SoundManager.js";
 import { useTradingAuth } from "@/context/TradingAuthContext";
-import { supabase } from "@/services/supabaseClient";
+import { supabase as legacySupabase } from "@/services/supabaseClient";
+import { blockedLegacyClient } from "@/tenantServicesV81.mjs";
 // ✅ global loading overlay
 import { useUILoading } from "@/context/UILoadingContext";
 // ✅ locale context + helpers
@@ -87,7 +88,9 @@ export default function ProfileModal({
   user: userProp,
   onSave,
   onComplete,
+  tenantProfile = null,
 }) {
+  const supabase = tenantProfile ? blockedLegacyClient : legacySupabase;
   const [tab, setTab] = useState(initialTab);
   const {
     user: authUser,
@@ -394,7 +397,7 @@ export default function ProfileModal({
       byPath = false;
     }
     const hasHost = Boolean(document.getElementById("trading-overlay-host"));
-    return byPath && hasHost;
+    return (byPath || !!tenantProfile) && hasHost;
   }, [isOpen]);
 
   const isMobileViewport = useMemo(() => {
@@ -532,6 +535,7 @@ export default function ProfileModal({
 
   const fetchLatestKyc = useCallback(async (uid) => {
     if (!uid) return null;
+    if (tenantProfile) { setKycInfo(null); setKycInfoState("idle"); return null; }
     setKycInfoState("loading");
     try {
       const { data, error } = await supabase
@@ -741,7 +745,7 @@ export default function ProfileModal({
     setPassState("saving");
     setPassMsg(t("profile:security.changing"));
     try {
-      const { error: reauthErr } = await supabase.auth.signInWithPassword({
+      const { error: reauthErr } = tenantProfile ? await tenantProfile.changePassword(oldPass,newPass) : await supabase.auth.signInWithPassword({
         email,
         password: oldPass,
       });
@@ -759,7 +763,7 @@ export default function ProfileModal({
         }, 2000);
         return;
       }
-      const { error: upErr } = await supabase.auth.updateUser({ password: newPass });
+      const { error: upErr } = tenantProfile ? {error:null} : await supabase.auth.updateUser({ password: newPass });
       if (upErr) {
         console.warn("[ProfileModal] update password error:", upErr.message);
         setPassState("error");
@@ -840,6 +844,7 @@ export default function ProfileModal({
 
   const avatarBust = useMemo(() => {
     const base = avatarUrl || "";
+    if (tenantProfile && base.startsWith("data:image/jpeg;base64,")) return base;
     if (!base) return "";
     const v = profile?.updated_at || profile?.avatar_updated_at || avatarVersion || Date.now();
     const sep = base.includes("?") ? "&" : "?";
@@ -916,7 +921,8 @@ export default function ProfileModal({
       } catch {}
     }, SEND_MIN_MS);
     try {
-      const jpegBlob = await readImageToJpegBlob(file, 512, 0.9);
+      const jpegBlob = await readImageToJpegBlob(file, 512, tenantProfile ? 0.75 : 0.9);
+      if (tenantProfile) { await tenantProfile.uploadAvatar(jpegBlob); setAvatarMsg(t("profile:actions.done")); return; }
       const path = `${uid}/avatar.jpg`;
       const { error: uploadErr } = await supabase.storage.from("avatars").upload(path, jpegBlob, {
         upsert: true,
@@ -1214,6 +1220,7 @@ export default function ProfileModal({
   const sendEmailConfirmation = useCallback(async () => {
     SoundManager.uiClick();
     if (emailConfirmed) return;
+    if (tenantProfile) { await tenantProfile.requestVerify(); return; }
     setEmailState("sending");
     try {
       const { data } = await supabase.auth.getSession();
@@ -1280,7 +1287,7 @@ export default function ProfileModal({
       if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
       emailTimerRef.current = setTimeout(() => setEmailState("idle"), 1600);
     }
-  }, [emailConfirmed, t]);
+  }, [emailConfirmed, t, tenantProfile]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1502,9 +1509,9 @@ export default function ProfileModal({
                         type="button"
                         className={styles.btnGreenSmall}
                         onClick={openIdentity}
-                        disabled={identityActionDisabled}
+                        disabled={!!tenantProfile || identityActionDisabled}
                       >
-                        {identityButtonText ?? <span className={styles.skelLineBtn} />}
+                        {tenantProfile ? "Indisponível" : (identityButtonText ?? <span className={styles.skelLineBtn} />)}
                       </button>
                     </div>
                   </div>
@@ -1688,6 +1695,7 @@ export default function ProfileModal({
                     <select
                       className={`${styles.input} ${styles.selectBlue}`}
                       value={form.pais}
+                      disabled={!!tenantProfile}
                       onChange={(e) => setField("pais", e.target.value)}
                     >
                       {countries.map((c) => (

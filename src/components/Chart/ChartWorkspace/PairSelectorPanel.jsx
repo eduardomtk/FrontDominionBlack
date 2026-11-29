@@ -276,6 +276,7 @@ export default function PairSelectorPanel({ isOpen, onClose, tenantScope = null 
   function handleSelect(pairString) {
     SoundManager.uiClick();
     const normalized = normalizePair(pairString);
+    if (tenantScope && !getOpenState(normalized)?.isOpen) return;
     setSymbol(normalized);
 
     if (pairPanelSource === "header") {

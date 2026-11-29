@@ -79,7 +79,7 @@ function resolveBootSymbol(candidate) {
   return forexOpen ? DEFAULT_FOREX_SYMBOL : DEFAULT_CRYPTO_SYMBOL;
 }
 
-export function PairUIProvider({ children }) {
+export function PairUIProvider({ children, tenantScope = null }) {
   const { user: authUser, loading: authLoading } = useTradingAuth();
 
   const userKey = useMemo(() => {
@@ -89,6 +89,7 @@ export function PairUIProvider({ children }) {
   }, [authUser?.id, authUser?.email]);
 
   const storageKey = useMemo(() => keyForUser(userKey), [userKey]);
+  const bootSymbol = (candidate) => tenantScope ? (normalizePair(candidate) || DEFAULT_CRYPTO_SYMBOL) : resolveBootSymbol(candidate);
 
   const [symbol, _setSymbol] = useState("");
   const [timeframe, _setTimeframe] = useState(DEFAULT_TF);
@@ -104,7 +105,7 @@ export function PairUIProvider({ children }) {
       localStorage.setItem(
         storageKey,
         JSON.stringify({
-          symbol: resolveBootSymbol(nextSymbol),
+          symbol: bootSymbol(nextSymbol),
           timeframe: normalizeTf(nextTimeframe || DEFAULT_TF),
           activeFloatingPairs: Array.isArray(nextFloatingPairs)
             ? nextFloatingPairs.map(normalizePair).filter(Boolean).slice(0, MAX_FLOATING_PAIRS)
@@ -131,14 +132,14 @@ export function PairUIProvider({ children }) {
     setPairPanelSource(null);
     setActivePanel(null);
 
-    const fallbackSymbol = resolveBootSymbol();
+    const fallbackSymbol = bootSymbol();
 
     try {
       const raw = localStorage.getItem(storageKey);
       const parsed = safeJsonParse(raw);
 
       const persistedSymbol = normalizePair(parsed?.symbol);
-      const nextSymbol = resolveBootSymbol(persistedSymbol || fallbackSymbol);
+      const nextSymbol = bootSymbol(persistedSymbol || fallbackSymbol);
       const nextTimeframe = normalizeTf(parsed?.timeframe || DEFAULT_TF);
       const nextFloatingPairs = Array.isArray(parsed?.activeFloatingPairs)
         ? parsed.activeFloatingPairs
@@ -272,7 +273,7 @@ export function PairUIProvider({ children }) {
       activeFloatingPairs,
 
       setSymbol: (s) => {
-        const nextSymbol = resolveBootSymbol(s);
+        const nextSymbol = tenantScope ? normalizePair(s) : resolveBootSymbol(s);
         _setSymbol(nextSymbol);
         persistPairUIState(nextSymbol, timeframe, activeFloatingPairs);
       },

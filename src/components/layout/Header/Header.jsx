@@ -785,6 +785,7 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
 
   const avatarBust = useMemo(() => {
     const base = avatarUrl || "";
+    if (tenantMark && base.startsWith("data:image/jpeg;base64,")) return base;
     if (!base) return "";
     const v = profile?.updated_at || profile?.avatar_updated_at || Date.now();
     const sep = base.includes("?") ? "&" : "?";

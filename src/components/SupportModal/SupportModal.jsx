@@ -23,6 +23,8 @@ export default function SupportModal({
   onClose,
   usePortal = true,
   portalContainer = null,
+  tenantSupport = null,
+  tenantMark = null,
 }) {
   const [overlayVars, setOverlayVars] = useState({
     "--sm-top": "0px",
@@ -125,7 +127,7 @@ export default function SupportModal({
 
   if (!isOpen) return null;
 
-  const email = "support@dominionblack.com";
+  const email = tenantMark ? (tenantSupport || "") : "support@dominionblack.com";
 
   const content = (
     <div
@@ -164,7 +166,7 @@ export default function SupportModal({
               {/* ✅ TOP: linha única "Suporte DominionBlack" sem espaçamento estranho */}
               <div className={styles.title}>
                 <span className={styles.titlePrefix}>Suporte</span>
-                <BrandLogo className={styles.titleBrand} />
+                {tenantMark || <BrandLogo className={styles.titleBrand} />}
               </div>
 
               <div className={styles.subtitle}>Ajude-nos a melhorar!</div>
@@ -193,10 +195,10 @@ export default function SupportModal({
                   Para entrar em contato, envie um email para{" "}
                   <a
                     className={styles.emailLink}
-                    href={`mailto:${email}`}
+                    href={email ? `mailto:${email}` : undefined}
                     onClick={() => SoundManager.uiClick()}
                   >
-                    {email}
+                    {email || "Endereço de suporte indisponível"}
                   </a>
                 </p>
 
