@@ -1,0 +1,12 @@
+/* Scoped to the white-label branch: original CSS remains untouched. */
+body:has(.wl75-shared),body:has(.wl75-auth){margin:0;background:#000;overflow-x:hidden}
+.wl75-shared,.wl75-shared *,.wl75-auth,.wl75-auth *{box-sizing:border-box}
+.wl75-shared .wl74-brand{font-family:inherit}
+.wl75-shared section[id]{scroll-margin-top:100px}
+.wl75-shared [class*="mainBtn"],.wl75-shared [class*="headerCta"],.wl75-auth [class*="primary"]{background:var(--wl-primary);color:var(--wl-on-primary);box-shadow:0 12px 26px rgba(var(--wl-rgb),.16)}
+.wl75-shared [class*="greenText"],.wl75-auth [class*="linkBtn"],.wl75-auth [class*="bottomLink"]{color:var(--wl-primary)}
+.wl75-auth [class*="card"]::before{background:radial-gradient(700px 280px at 15% 5%,rgba(var(--wl-rgb),.22),transparent 55%),radial-gradient(650px 300px at 95% 30%,rgba(var(--wl-rgb),.12),transparent 60%)}
+.wl75-auth [class*="field"] input:focus{border-color:var(--wl-primary);box-shadow:0 0 0 4px rgba(var(--wl-rgb),.14)}
+.wl75-reference{display:block;color:#bbb;font-size:11px;text-align:center;margin-top:12px;position:relative;z-index:2}
+.wl75-shared [class*="heroImageWrapper"]{min-width:0}
+.wl75-shared [class*="tradeStage"]{background-image:none}

@@ -2,7 +2,6 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import {allowLegacy, resolveDraft} from './domainGateV67.mjs';
 import {previewDomain, applyPreviewMetadata} from './whiteLabelV71.mjs';
-
 const host=window.location.hostname;
 const env=import.meta.env;
 const localPreview=previewDomain({hostname:host,search:window.location.search,dev:env.DEV});
@@ -15,16 +14,21 @@ if (!localPreview && allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_P
 } else {
   const root=ReactDOM.createRoot(document.getElementById('root'));
   applyPreviewMetadata(document,null);
-  root.render(<main style={{background:'#080c12',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center',fontFamily:'system-ui'}}>Verificando domínio…</main>);
-  // No legacy providers, authentication, websocket or payment code is loaded in this branch.
-  Promise.all([
-    import('./WhiteLabelPreviewV71.jsx'),
-    resolveDraft(localPreview||host,{url:env.VITE_SUPABASE_URL?.replace(/\/$/,''),key:env.VITE_SUPABASE_ANON_KEY}).catch(()=>null)
-  ]).then(([{default:Preview},brand])=>{
-    applyPreviewMetadata(document,brand);
-    if(brand && !localPreview && window.location.protocol==='https:'){
-      return import('./WhiteLabelLandingV74.jsx').then(async ({loadAssets,applyBrandIcon})=>{const assets=await loadAssets(host,{url:env.VITE_SUPABASE_URL?.replace(/\/$/,''),key:env.VITE_SUPABASE_ANON_KEY}).catch(()=>({}));const full={...brand,assets};applyBrandIcon(document,full);const {default:Auth}=await import('./WhiteLabelAuthV74.jsx');root.render(<Auth brand={full} domain={host}/>);});
-    }
-    root.render(<Preview brand={brand} domain={localPreview||host} localPreview={Boolean(localPreview)}/>);
-  }).catch(()=>root.render(<main style={{padding:32}}>Não foi possível carregar a prévia.</main>));
+  const domain=localPreview||host;
+  const options={url:env.VITE_SUPABASE_URL?.replace(/\/$/,''),key:env.VITE_SUPABASE_ANON_KEY};
+  // A cache is presentation only. Never use it to authorize a domain or load any account.
+  root.render(<div style={{background:'#000',minHeight:'100dvh'}}/>);
+  Promise.all([import('./TenantLoadingV75.jsx'),import('./tenantBootV75.mjs'),import('./brandV74.mjs')]).then(async ([{default:Loading},boot,assetsApi])=>{
+    let storage;try{storage=window.sessionStorage;}catch{}
+    root.render(<Loading brand={boot.readBootBrand(storage,domain)}/>);
+    const [brand,assets]=await Promise.all([resolveDraft(domain,options).catch(()=>null),assetsApi.loadAssets(domain,options).catch(()=>({}))]);
+    if(!brand){boot.clearBootBrand(storage,domain);applyPreviewMetadata(document,null);root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Plataforma indisponível. Atualize a página.</main>);return;}
+    const full={...brand,assets};
+    applyPreviewMetadata(document,full);assetsApi.applyBrandIcon(document,full);boot.rememberBootBrand(storage,domain,full);root.render(<Loading brand={full}/>);
+    if(!localPreview&&window.location.protocol==='https:'){
+      // Public contact lookup is optional; neither it nor cached data changes authorization.
+      const support=await fetch(`${options.url}/rest/v1/rpc/db_wl_public_contact_v75`,{method:'POST',headers:{apikey:options.key,...(options.key.startsWith('eyJ')?{Authorization:`Bearer ${options.key}`} : {}),'Content-Type':'application/json'},body:JSON.stringify({p_domain:domain}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(2500)}).then(r=>r.ok?r.json():null).then(v=>v?.domain===domain?boot.safeSupport(v.support_email,domain):null).catch(()=>null);
+      const {default:Auth}=await import('./WhiteLabelAuthV74.jsx');root.render(<Auth brand={{...full,support}} domain={host}/>);
+    }else{const {default:Preview}=await import('./WhiteLabelPreviewV71.jsx');root.render(<Preview brand={full} domain={domain} localPreview={Boolean(localPreview)}/>);}
+  }).catch(()=>root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Não foi possível carregar a plataforma.</main>));
 }

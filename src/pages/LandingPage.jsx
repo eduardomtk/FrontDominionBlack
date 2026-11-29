@@ -5,9 +5,15 @@ import { useMemo, useRef, useState, useEffect } from "react";
 
 // ✅ Logo premium (coroa no D + recortes)
 import BrandLogo from "../components/BrandLogo/BrandLogo.jsx";
+import {TenantMark, TenantLink, tenantTheme, tenantCopy} from '../TenantBrandV75.jsx';
+import {validImage} from '../brandV74.mjs';
 
-export default function LandingPage() {
-  const { t, i18n } = useTranslation(["common", "landing"]);
+export default function LandingPage({ whiteLabel = null, domain = '' } = {}) {
+  const { t: legacyT, i18n } = useTranslation(["common", "landing"]);
+  const copy = useMemo(() => whiteLabel ? tenantCopy(whiteLabel) : null,[whiteLabel]);
+  const t = whiteLabel ? (key => copy[key] ?? '') : legacyT;
+  const Mark = whiteLabel ? TenantMark : BrandLogo;
+  const PageLink = whiteLabel ? TenantLink : Link;
   const [openFaq, setOpenFaq] = useState(null);
 
   // ✅ Language selector (dropdown)
@@ -84,10 +90,14 @@ export default function LandingPage() {
   const onNavNoop = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (whiteLabel) {
+      const id = e.currentTarget.dataset.section;
+      if (id) document.getElementById(id)?.scrollIntoView({behavior:'smooth'});
+    }
   };
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page}${whiteLabel ? " wl75-shared" : ""}`} style={whiteLabel ? tenantTheme(whiteLabel) : undefined}>
       {/* BACKGROUND EFFECTS */}
       <div className={styles.bgImage} aria-hidden="true" />
       <div className={styles.gridOverlay} aria-hidden="true" />
@@ -96,31 +106,31 @@ export default function LandingPage() {
       {/* HEADER */}
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <div className={styles.brandLogoWrap} aria-label="Dominion Black">
-            <BrandLogo className={styles.brandLogoHeader} />
+          <div className={styles.brandLogoWrap} aria-label={whiteLabel?.name || "Dominion Black"}>
+            <Mark brand={whiteLabel} className={styles.brandLogoHeader} />
           </div>
 
-          <Link to="/login" className={styles.mobileLoginBtn}>
+          <PageLink to="/login" className={styles.mobileLoginBtn}>
             {t("common:login")}
-          </Link>
+          </PageLink>
 
           <nav className={styles.nav}>
             {/* ✅ Display-only actions (no navigation, no fallback) */}
-            <button type="button" className={styles.navLink} onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} data-section="inicio" onClick={onNavNoop}>
               {t("landing:nav.start")}
             </button>
-            <button type="button" className={styles.navLink} onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} data-section="detalhes" onClick={onNavNoop}>
               {t("landing:nav.awards")}
             </button>
-            <button type="button" className={styles.navLink} onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} data-section="beneficios" onClick={onNavNoop}>
               {t("landing:nav.benefits")}
             </button>
-            <button type="button" className={styles.navLink} onClick={onNavNoop}>
+            <button type="button" className={styles.navLink} data-section="como-comecar" onClick={onNavNoop}>
               {t("landing:nav.how")}
             </button>
 
             {/* ✅ Language selector dropdown */}
-            <div className={styles.langWrap} ref={langRef}>
+            {!whiteLabel && <div className={styles.langWrap} ref={langRef}>
               <button
                 type="button"
                 className={styles.langSelector}
@@ -162,13 +172,14 @@ export default function LandingPage() {
               )}
             </div>
 
+            }
             <div className={styles.authButtons}>
-              <Link to="/login" className={styles.loginLink}>
+              <PageLink to="/login" className={styles.loginLink}>
                 {t("common:login")}
-              </Link>
-              <Link to="/register" className={styles.headerCta}>
+              </PageLink>
+              <PageLink to="/register" className={styles.headerCta}>
                 {t("landing:nav.register")}
-              </Link>
+              </PageLink>
             </div>
           </nav>
         </div>
@@ -176,7 +187,7 @@ export default function LandingPage() {
 
       <main className={styles.container}>
         {/* HERO SECTION */}
-        <section className={styles.hero}>
+        <section id="inicio" className={styles.hero}>
           <div className={styles.heroContent}>
             <div className={styles.badge}>{t("landing:hero.badge")}</div>
             <h1 className={styles.heroTitle}>
@@ -190,26 +201,33 @@ export default function LandingPage() {
               <span className={styles.greenText}>{t("landing:hero.subtitle_b")}</span>{" "}
               {t("landing:hero.subtitle_c")}
             </p>
-            <Link to="/register" className={styles.mainBtn}>
+            <PageLink to="/register" className={styles.mainBtn}>
               {t("landing:hero.cta")}
-            </Link>
+            </PageLink>
           </div>
 
           <div className={styles.heroImageWrapper}>
             <img
-              src="/assets/landing/laptop.png"
+              src={whiteLabel && validImage(whiteLabel.assets?.hero) ? whiteLabel.assets.hero : "/assets/landing/laptop.png"}
               alt={t("landing:hero.img_alt")}
               className={styles.laptopImg}
               loading="eager"
             />
-            <div className={styles.heroHands} aria-hidden="true" />
+            {!whiteLabel && <div className={styles.heroHands} aria-hidden="true" />}
+            {whiteLabel && !validImage(whiteLabel.assets?.hero) && <small className="wl75-reference">Imagem de referência da interface Dominion Black · não é conta ativa.</small>}
           </div>
         </section>
 
         {/* REVIEWS SECTION */}
-        <section className={styles.reviewsSection}>
+        <section id="detalhes" className={styles.reviewsSection}>
           <h2 className={styles.sectionTitle}>{t("landing:reviews.title")}</h2>
           <div className={styles.reviewsGrid}>
+            {whiteLabel ? [
+              ['Conta individual','Identidade e senha vinculadas a esta corretora.'],
+              ['Acesso protegido','Confirmação de endereço de e-mail antes de definir a senha.'],
+              ['Personalização','Marca, cores e canais de atendimento próprios.'],
+              ['Ambiente de teste','Sem depósitos, saques ou negociação nesta fase.']
+            ].map(([title,desc]) => <div className={styles.reviewCard} key={title}><div className={styles.reviewHeader}><div className={styles.reviewName}>{title}</div></div><p>{desc}</p></div>) : <>
             <div className={styles.reviewCard}>
               <div className={styles.reviewHeader}>
                 <img
@@ -277,11 +295,12 @@ export default function LandingPage() {
               </div>
               <p>{t("landing:reviews.items.3.text")}</p>
             </div>
+          </>}
           </div>
         </section>
 
         {/* FEATURES SECTION */}
-        <section className={styles.featuresSection}>
+        <section id="beneficios" className={styles.featuresSection}>
           <h2 className={styles.sectionTitle}>
             {t("landing:features.title_a")}{" "}
             <span className={styles.greenText}>{t("landing:features.title_b")}</span>
@@ -298,9 +317,9 @@ export default function LandingPage() {
           </div>
 
           <div className={styles.ctaCenter}>
-            <Link to="/register" className={styles.mainBtn}>
+            <PageLink to="/register" className={styles.mainBtn}>
               {t("landing:features.cta")}
-            </Link>
+            </PageLink>
           </div>
         </section>
 
@@ -323,10 +342,10 @@ export default function LandingPage() {
                     return (
                       <div key={`count_${idx}`} className={`${styles.cxAtvs} ${styles.cxAtvsLast}`}>
                         <h2 className={styles.countH1}>
-                          <strong>+50</strong>
+                          <strong>{whiteLabel ? "Exemplos" : "+50"}</strong>
                           <br />
                           <span className={styles.greenText}>
-                            <strong>ATIVOS</strong>
+                            <strong>{whiteLabel ? "VISUAIS" : "ATIVOS"}</strong>
                           </span>
                         </h2>
                       </div>
@@ -350,7 +369,7 @@ export default function LandingPage() {
         </section>
 
         {/* HOW IT WORKS SECTION */}
-        <section className={styles.howItWorksSection}>
+        <section id="como-comecar" className={styles.howItWorksSection}>
           <h2 className={styles.sectionTitle}>
             {t("landing:steps.title_a")}{" "}
             <span className={styles.greenText}>{t("landing:steps.title_b")}</span>
@@ -390,9 +409,9 @@ export default function LandingPage() {
           </div>
 
           <div className={styles.ctaCenter}>
-            <Link to="/register" className={styles.mainBtnSmall}>
+            <PageLink to="/register" className={styles.mainBtnSmall}>
               {t("landing:steps.cta")}
-            </Link>
+            </PageLink>
           </div>
         </section>
 
@@ -410,16 +429,16 @@ export default function LandingPage() {
                 <p className={styles.parallaxText}>
                   {t("landing:trade.p_a")} {t("landing:trade.p_b")}
                 </p>
-                <Link to="/register" className={styles.mainBtn}>
+                <PageLink to="/register" className={styles.mainBtn}>
                   {t("landing:trade.cta")}
-                </Link>
+                </PageLink>
               </div>
             </div>
           </div>
         </section>
 
         {/* FAQ SECTION */}
-        <section className={styles.faqSection}>
+        <section id="faq" className={styles.faqSection}>
           <h2 className={styles.sectionTitle}>
             {t("landing:faq.title_a")}{" "}
             <span className={styles.greenText}>{t("landing:faq.title_b")}</span>
@@ -448,9 +467,14 @@ export default function LandingPage() {
         <div className={styles.footerContent}>
           <div className={styles.footerGrid}>
             <div className={styles.footerBrand}>
-              <BrandLogo className={styles.brandLogoFooter} />
+              <Mark brand={whiteLabel} className={styles.brandLogoFooter} />
             </div>
 
+            {whiteLabel ? <>
+              <div className={styles.footerColumn}><h4>Plataforma</h4><a href="#inicio">Início</a><a href="#beneficios">Benefícios</a><a href="#como-comecar">Como começar</a></div>
+              <div className={styles.footerColumn}><h4>Área de cliente</h4><PageLink to="/login">Entrar</PageLink><PageLink to="/register">Cadastro</PageLink><PageLink to="/forgot-password">Recuperar senha</PageLink></div>
+              <div className={styles.footerColumn}><h4>Atendimento</h4><a href="#faq">Perguntas frequentes</a>{whiteLabel.support && <a href={`mailto:${whiteLabel.support}`}>{whiteLabel.support}</a>}</div>
+            </> : <>
             <div className={styles.footerColumn}>
               <h4>{t("landing:footer.nav_title")}</h4>
               <a href="#" className={styles.footerLink} onClick={onNavNoop}>
@@ -507,10 +531,12 @@ export default function LandingPage() {
                 {t("landing:footer.privacy")}
               </a>
             </div>
+            </>}
           </div>
 
           <div className={styles.footerBottom}>
             <div className={styles.disclaimer}>
+              {whiteLabel ? <p>Ambiente de homologação por convite. Sem movimentação financeira. {domain}</p> : <>
               <p>
                 <strong>{t("landing:footer.disclaimer_title")}</strong>
               </p>
@@ -518,6 +544,7 @@ export default function LandingPage() {
               <p>{t("landing:footer.disclaimer_p2")}</p>
               <p>{t("landing:footer.disclaimer_p3")}</p>
               <p>{t("landing:footer.support_email")}</p>
+              </>}
             </div>
             <p className={styles.copyright}>{t("landing:footer.copyright")}</p>
           </div>
