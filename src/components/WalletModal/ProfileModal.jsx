@@ -351,6 +351,7 @@ export default function ProfileModal({
   const [idFiles, setIdFiles] = useState([]);
   const idFileInputRef = useRef(null);
   const uploadTimerRef = useRef(null);
+  const [tenantKycEnabled,setTenantKycEnabled]=useState(false);
   const [kycState, setKycState] = useState("idle");
   const [kycMsg, setKycMsg] = useState("");
   const [kycInfo, setKycInfo] = useState(null);
@@ -536,9 +537,14 @@ export default function ProfileModal({
   const cpfLocked = Boolean(profile?.cpf && String(profile.cpf).trim().length > 0);
   const birthLocked = Boolean(profile?.birth_date);
 
+  const tenantKycCommand=tenantProfile?.kycCommand;
   const fetchLatestKyc = useCallback(async (uid) => {
     if (!uid) return null;
-    if (tenantProfile) { setKycInfo(null); setKycInfoState("idle"); return null; }
+    if (tenantKycCommand) {
+      setKycInfoState("loading");
+      try { const v=await tenantKycCommand('status');setTenantKycEnabled(v.enabled===true);setKycInfo(v.row||null);setKycInfoState('idle');return v.row||null; }
+      catch {setTenantKycEnabled(false);setKycInfoState('error');return null;}
+    }
     setKycInfoState("loading");
     try {
       const { data, error } = await supabase
@@ -566,7 +572,7 @@ export default function ProfileModal({
       setKycInfoState("error");
       return null;
     }
-  }, []);
+  }, [tenantKycCommand]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1167,6 +1173,11 @@ export default function ProfileModal({
         return;
       }
       const [frontFile, backFile] = [picked[0], picked[1]];
+      if (tenantKycCommand) {
+        const asData=async(file)=>{const blob=await readImageToJpegBlob(file,1400,0.85);if(blob.size>1048576)throw Error('Imagem maior que 1 MB.');return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Imagem inválida'));reader.readAsDataURL(blob);});};
+        await tenantKycCommand('submit',{front:await asData(frontFile),back:backFile?await asData(backFile):null});
+        await fetchLatestKyc(uid);setIdOpen(false);setIdStep('intro');setIdFiles([]);setKycState('sent');setKycMsg('');return;
+      }
       const baseDir = `${uid}`;
       const frontPath = `${baseDir}/front.jpg`;
       const backPath = backFile ? `${baseDir}/back.jpg` : null;
@@ -1207,7 +1218,7 @@ export default function ProfileModal({
     } catch (e) {
       console.warn("[ProfileModal] kyc send error:", e?.message || e);
       setKycState("error");
-      setKycMsg(t("profile:actions.error"));
+      setKycMsg(tenantProfile ? (e?.message || t("profile:actions.error")) : t("profile:actions.error"));
       setTimeout(() => {
         setKycState("idle");
         setKycMsg("");
@@ -1517,9 +1528,9 @@ export default function ProfileModal({
                         type="button"
                         className={styles.btnGreenSmall}
                         onClick={openIdentity}
-                        disabled={!!tenantProfile || identityActionDisabled}
+                        disabled={(!!tenantProfile && !tenantKycEnabled) || identityActionDisabled}
                       >
-                        {tenantProfile ? "Indisponível" : (identityButtonText ?? <span className={styles.skelLineBtn} />)}
+                        {tenantProfile && !tenantKycEnabled ? "Indisponível" : (identityButtonText ?? <span className={styles.skelLineBtn} />)}
                       </button>
                     </div>
                   </div>
