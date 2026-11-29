@@ -58,6 +58,13 @@ function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
+function smartBalanceStart(target) {
+  const t0 = Math.max(0, round2(target));
+  const gap = clamp(t0 * 0.15, 80, 1800);
+  if (t0 <= 300) return 0;
+  return round2(Math.max(0, t0 - gap));
+}
+
 const LS_HIDE_BAL = "tp_balance_hidden_v1";
 const MAX_FLOATING_PAIRS = 5;
 
@@ -204,12 +211,13 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
     const handler = (e) => {
       const tab = e?.detail?.tab || "perfil";
       setProfileOpen(false);
+      if (onTenantProfile) { onTenantProfile(tab); return; }
       setProfileModalTab(tab === "dados" ? "dados" : tab);
       setProfileModalOpen(true);
     };
     window.addEventListener("tp:openProfileModal", handler);
     return () => window.removeEventListener("tp:openProfileModal", handler);
-  }, []);
+  }, [onTenantProfile]);
 
   // ============================
   // ✅ Trigger externo do efeito "saldo subindo" (UX tipo F5)
@@ -272,7 +280,7 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
 
   const [displayBalance, setDisplayBalance] = useState(() => {
     const initial = Number.isFinite(Number(balance)) ? Number(balance) : 0;
-    return round2(initial);
+    return tenantMark ? smartBalanceStart(initial) : round2(initial);
   });
 
   const [pulseDir, setPulseDir] = useState("none");
@@ -360,19 +368,14 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
   const finishTimeoutRef = useRef(null);
   const finishedTokenRef = useRef(0);
 
-  const MIN_SWITCH_LOADING_MS = 2600;
+  const MIN_SWITCH_LOADING_MS = tenantMark ? 0 : 2600;
   const DURATION_SWITCH_MS = 650;
   const DURATION_TRADE_MS = 2400;
 
   const switchStartTsRef = useRef(0);
   const switchTargetTypeRef = useRef(null);
 
-  const calcSmartStart = (target) => {
-    const t0 = Math.max(0, round2(target));
-    const gap = clamp(t0 * 0.15, 80, 1800);
-    if (t0 <= 300) return 0;
-    return round2(Math.max(0, t0 - gap));
-  };
+  const calcSmartStart = smartBalanceStart;
 
   const getBalanceByType = (type) => {
     const tt = String(type || "").toUpperCase() === "REAL" ? "REAL" : "DEMO";
@@ -391,6 +394,7 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
     const wait = Math.max(0, MIN_SWITCH_LOADING_MS - elapsed);
 
     finishTimeoutRef.current = window.setTimeout(() => {
+      if (tenantMark) setDisplayBalance(smartBalanceStart(target));
       setIsSwitching(false);
       setIsGlobalLoading(false);
 
@@ -418,7 +422,7 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
     stopAnim();
     lastTargetRef.current = null;
 
-    setDisplayBalance(0);
+    if (!tenantMark) setDisplayBalance(0);
 
     if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
 
@@ -477,7 +481,7 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
 
     setPulseDir("none");
     setFlashStage("none");
-    setDisplayBalance(0);
+    setDisplayBalance(tenantMark && Number.isFinite(Number(balance)) ? smartBalanceStart(Number(balance)) : 0);
 
     setIsGlobalLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -512,8 +516,21 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
         ? Number.isFinite(Number(confirmedReal))
         : Number.isFinite(Number(confirmedDemo));
 
+    if (tenantMark && isSwitching) {
+      const tt = switchTargetTypeRef.current;
+      const confirmed = tt ? getBalanceByType(tt) : null;
+      if (tt && readyByType?.[tt] && confirmed !== null) {
+        seenConfirmedRef.current[tt] = true;
+        isFirstPaintRef.current = false;
+        if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
+        finishSwitch(switchTokenRef.current, confirmed);
+      }
+      return;
+    }
+
     if (hasConfirmedForType && !seenConfirmedRef.current[accountType]) {
       seenConfirmedRef.current[accountType] = true;
+      if (tenantMark) isFirstPaintRef.current = false;
 
       stopAnim();
       lastTargetRef.current = null;

@@ -1,5 +1,5 @@
 // src/components/ProfileModal/ProfileModal.jsx
-import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import styles from "./ProfileModal.module.css";
 import SoundManager from "@/sound/SoundManager.js";
@@ -385,6 +385,8 @@ export default function ProfileModal({
   }, [isOpen, effectiveUser?.id]);
 
   // ✅ Detecta trade e, principalmente, se o host do recorte existe
+  const [tenantHost,setTenantHost]=useState(null);
+  useLayoutEffect(()=>{if(!tenantProfile||!isOpen)return;setTenantHost(document.getElementById("trading-overlay-host"));},[Boolean(tenantProfile),isOpen]);
   const isTradeMode = useMemo(() => {
     if (typeof document === "undefined") return false;
     if (!isOpen) return false;
@@ -396,9 +398,9 @@ export default function ProfileModal({
     } catch {
       byPath = false;
     }
-    const hasHost = Boolean(document.getElementById("trading-overlay-host"));
+    const hasHost = Boolean(tenantProfile ? tenantHost : document.getElementById("trading-overlay-host"));
     return (byPath || !!tenantProfile) && hasHost;
-  }, [isOpen]);
+  }, [isOpen,tenantHost,Boolean(tenantProfile)]);
 
   const isMobileViewport = useMemo(() => {
     if (typeof window === "undefined") return false;
@@ -409,9 +411,10 @@ export default function ProfileModal({
   const portalTarget = useMemo(() => {
     if (typeof document === "undefined") return null;
     const host = document.getElementById("trading-overlay-host");
+    if (tenantProfile && tenantHost && !isMobileViewport) return tenantHost;
     if (isTradeMode && host && !isMobileViewport) return host;
     return document.body;
-  }, [isTradeMode, isMobileViewport]);
+  }, [isTradeMode, isMobileViewport, tenantHost, Boolean(tenantProfile)]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -668,7 +671,7 @@ export default function ProfileModal({
       // ✅ CRÍTICO: garantir que o profile tenha locale pra login trocar idioma corretamente
       ...(locale ? { locale } : {}),
     };
-    const { error } = await upsertProfile(payload);
+    const { error, profile: savedDetails } = await upsertProfile(payload);
     if (error) {
       const emsg = String(error?.message || error || "");
       const emsgLow = emsg.toLowerCase();
@@ -686,12 +689,12 @@ export default function ProfileModal({
 
       console.warn("[ProfileModal] save error:", emsg);
       setSaveState("error");
-      setSaveMsg(t("profile:actions.error"));
+      setSaveMsg(tenantProfile ? (emsg || t("profile:actions.error")) : t("profile:actions.error"));
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
         setSaveState("idle");
         setSaveMsg("");
-      }, 1800);
+      }, tenantProfile ? 8000 : 1800);
       return;
     }
     // ✅ aplica no runtime/storage agora (sem duplicar persist no profile, pq já foi no payload)
@@ -705,8 +708,13 @@ export default function ProfileModal({
         localStorage.setItem("tp_prefs", JSON.stringify({ ...prev, country: country_code }));
       } catch {}
     }
-    await refreshProfile?.();
-    formDirtyRef.current = false;
+    if (tenantProfile && savedDetails) {
+      formDirtyRef.current = false;
+      setForm(explainProfileToForm({...profile,...savedDetails},effectiveUser));
+    } else {
+      await refreshProfile?.();
+      formDirtyRef.current = false;
+    }
     setSaveState("success");
     setSaveMsg(t("profile:actions.done"));
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -1663,7 +1671,8 @@ export default function ProfileModal({
           )}
           {tab === "dados" && (
             <div className={styles.profileWrap}>
-              <div className={styles.dataCard}>
+              <div className={styles.dataCard} style={tenantProfile?{maxHeight:"100%",minHeight:0,boxSizing:"border-box"}:undefined}>
+                {tenantProfile?.profileError&&<div role="alert" className={styles.fieldError}>{tenantProfile.profileError} <button type="button" onClick={tenantProfile.refreshProfile}>Tentar novamente</button></div>}
                 <div className={styles.dataGrid}>
                   <div className={styles.field}>
                     <label className={styles.label}>{t("profile:form.email")}</label>
@@ -1728,10 +1737,11 @@ export default function ProfileModal({
                     <input type="checkbox" checked={form.ranking} onChange={(e) => setField("ranking", Boolean(e.target.checked))} />
                     <span>{t("profile:form.ranking_label")}</span>
                   </label>
-                  <button type="button" className={styles.btnPrimaryWide} onClick={doSave} disabled={profileLoading || saveState === "saving"}>
+                  <button type="button" className={styles.btnPrimaryWide} onClick={doSave} disabled={profileLoading || !!tenantProfile?.profileError || saveState === "saving"}>
                     {saveState === "saving" && <span className={styles.spinner} aria-hidden="true" />}
                     {saveState === "saving" ? t("profile:actions.saving") : saveState === "success" ? t("profile:actions.done") : saveState === "error" ? t("profile:actions.error") : t("profile:actions.save")}
                   </button>
+                  {tenantProfile && saveState === "error" && saveMsg && <div role="alert" className={styles.fieldError}>{saveMsg}</div>}
                 </div>
               </div>
             </div>

@@ -17,18 +17,21 @@ if (!localPreview && allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_P
   const domain=localPreview||host;
   const options={url:env.VITE_SUPABASE_URL?.replace(/\/$/,''),key:env.VITE_SUPABASE_ANON_KEY};
   // A cache is presentation only. Never use it to authorize a domain or load any account.
-  root.render(<div style={{background:'#000',minHeight:'100dvh'}}/>);
+  root.render(<div role="status" aria-label="Carregando plataforma" style={{position:'fixed',inset:0,background:'#000',display:'grid',placeItems:'center',color:'#fff'}}><span style={{width:28,height:28,border:'3px solid #303030',borderTopColor:'#fff',borderRadius:'50%',animation:'wl82-initial-spin .8s linear infinite'}}/><style>{'@keyframes wl82-initial-spin{to{transform:rotate(360deg)}}'}</style></div>);
+  const live=!localPreview&&window.location.protocol==='https:';
+  const authModule=live?import('./WhiteLabelAuthV74.jsx'):null;
+  if(authModule)void authModule.catch(()=>{});
   Promise.all([import('./TenantLoadingV75.jsx'),import('./tenantBootV75.mjs'),import('./brandV74.mjs')]).then(async ([{default:Loading},boot,assetsApi])=>{
     let storage;try{storage=window.sessionStorage;}catch{}
     root.render(<Loading brand={boot.readBootBrand(storage,domain)}/>);
+    const contact=live?fetch(`${options.url}/rest/v1/rpc/db_wl_public_contact_v75`,{method:'POST',headers:{apikey:options.key,...(options.key?.startsWith('eyJ')?{Authorization:`Bearer ${options.key}`} : {}),'Content-Type':'application/json'},body:JSON.stringify({p_domain:domain}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(2500)}).then(r=>r.ok?r.json():null).then(v=>v?.domain===domain?boot.safeSupport(v.support_email,domain):null).catch(()=>null):Promise.resolve(null);
     const [brand,assets,content]=await Promise.all([resolveDraft(domain,options).catch(()=>null),assetsApi.loadAssets(domain,options).catch(()=>({})),assetsApi.loadContent(domain,options).catch(()=>({}))]);
     if(!brand){boot.clearBootBrand(storage,domain);applyPreviewMetadata(document,null);root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Plataforma indisponível. Atualize a página.</main>);return;}
     const full={...brand,assets,content};
     applyPreviewMetadata(document,full);assetsApi.applyBrandIcon(document,full);boot.rememberBootBrand(storage,domain,full);root.render(<Loading brand={full}/>);
     if(!localPreview&&window.location.protocol==='https:'){
       // Public contact lookup is optional; neither it nor cached data changes authorization.
-      const support=await fetch(`${options.url}/rest/v1/rpc/db_wl_public_contact_v75`,{method:'POST',headers:{apikey:options.key,...(options.key.startsWith('eyJ')?{Authorization:`Bearer ${options.key}`} : {}),'Content-Type':'application/json'},body:JSON.stringify({p_domain:domain}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(2500)}).then(r=>r.ok?r.json():null).then(v=>v?.domain===domain?boot.safeSupport(v.support_email,domain):null).catch(()=>null);
-      const {default:Auth}=await import('./WhiteLabelAuthV74.jsx');root.render(<Auth brand={{...full,support}} domain={host}/>);
+      const [support,{default:Auth}]=await Promise.all([contact,authModule]);root.render(<Auth brand={{...full,support}} domain={host}/>);
     }else{const {default:Preview}=await import('./WhiteLabelPreviewV71.jsx');root.render(<Preview brand={full} domain={domain} localPreview={Boolean(localPreview)}/>);}
   }).catch(()=>root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Não foi possível carregar a plataforma.</main>));
 }
