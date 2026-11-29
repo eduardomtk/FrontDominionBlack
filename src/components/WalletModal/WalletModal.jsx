@@ -1,3 +1,4 @@
+import TenantFinancialV100 from "@/TenantFinancialV100.jsx";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -2286,6 +2287,7 @@ try { window.focus(); window.print(); } catch (e) {}
             </button>
           </div>
           <div className={`${styles.body} ${bodyScrollOn ? styles.bodyScroll : ""}`}>
+            {tenantWallet?.financialScope && tab === "history" && <TenantFinancialV100 key={`${tenantWallet.financialScope.tenantId}:${tenantWallet.financialScope.userId}`} scope={tenantWallet.financialScope}/> }
             {tenantWallet && tab !== "history" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>Saldo real: {tenantWallet.real ? moneyText(tenantWallet.real.balance, tenantWallet.real.currency) : "Indisponível"}. Depósitos e saques ainda não habilitados.</p>}
             {tenantWallet && tab === "history" && historyKindKey === "ops" && accountType === "DEMO" && <p role="note" style={{padding:"8px 16px",color:"#b8c5d5"}}>Últimas 100 operações da conta demo, conforme o período selecionado.</p>}
             {/* DEPÓSITO */}
