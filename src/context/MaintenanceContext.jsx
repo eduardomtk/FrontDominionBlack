@@ -27,7 +27,7 @@ function pickMaintMessage(mVal, fallback) {
 const DEFAULT_MSG =
   "Estamos em manutenção no momento. O gráfico permanece disponível, mas novas operações estão temporariamente bloqueadas.";
 
-export function MaintenanceProvider({ children }) {
+export function MaintenanceProvider({ children, domain }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [enabled, setEnabled] = useState(false);
@@ -48,7 +48,7 @@ export function MaintenanceProvider({ children }) {
     }
 
     try {
-      const resp = await fetchPublicMaintenanceSettings();
+      const resp = await fetchPublicMaintenanceSettings(domain);
       const val = unwrapValue(resp);
 
       setEnabled(pickMaintEnabled(val));
@@ -56,9 +56,9 @@ export function MaintenanceProvider({ children }) {
       setBlockTrading(pickMaintBlockTrading(val));
       setMessage(pickMaintMessage(val, DEFAULT_MSG));
 
-      if (!silent) setError("");
+      setError("");
     } catch (e) {
-      // ⚠️ se a function pública não existir ainda, não quebra o trade
+      // Falha de consulta mantém o gráfico disponível e bloqueia apenas novas operações.
       const msg = e?.message || "Falha ao carregar manutenção";
       setError(msg);
     } finally {
@@ -78,7 +78,7 @@ export function MaintenanceProvider({ children }) {
       pollRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [domain]);
 
   const value = useMemo(
     () => ({
@@ -90,7 +90,7 @@ export function MaintenanceProvider({ children }) {
       message,
       reload: () => load({ silent: false }),
       // 🔒 regra central:
-      tradingLocked: Boolean(enabled && blockTrading),
+      tradingLocked: Boolean(loading || error || (enabled && blockTrading)),
       overlayVisible: Boolean(enabled),
     }),
     [loading, error, enabled, viewOnly, blockTrading, message]

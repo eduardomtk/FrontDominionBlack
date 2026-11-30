@@ -1,3 +1,5 @@
+import {MaintenanceProvider,useMaintenance} from './context/MaintenanceContext';
+import MaintenanceOverlay from './components/Maintenance/MaintenanceOverlay';
 import React,{useState,useEffect,useMemo,useRef,useCallback} from 'react';
 import {useNavigate,useLocation} from 'react-router-dom';
 import {TradingAuthContext} from './context/TradingAuthContext';
@@ -49,6 +51,7 @@ function DemoWorkspace({brand,scope,account,activePanel,setPanel,state,real,acco
    leftPanel={<Sidebar activePanel={activePanel} setActivePanel={setPanel}/>}
    chart={<><ChartWorkspace tenantScope={scope} tenantLogo={brand.assets?.logo||null}/>{error&&<div className="wl80-notice" role="alert">{error}<button onClick={refresh}>Atualizar</button></div>}</>}
    rightPanel={<RightTradePanel/>} bottomPanel={<BottomStatusBar/>}/>
+  <MaintenanceOverlay/>
   <ResultToastRenderer/>
   {isGlobalLoading&&<TenantLoading brand={brand}/> }
   {activePanel==='history'&&<TradeHistory onClose={close} onOpenSummary={()=>setPanel('wallet')}/>}
@@ -57,7 +60,9 @@ function DemoWorkspace({brand,scope,account,activePanel,setPanel,state,real,acco
   {activePanel==='support'&&<SupportModal isOpen onClose={close} tenantMark={<TenantMark brand={brand}/>} tenantSupport={brand.support}/>}
  </div>;
 }
-export default function TenantTradeV80({brand,domain,account,api,readSession,logout,requestVerify,refreshAccount}){
+export default function TenantTradeV80(props){return <MaintenanceProvider key={props.domain} domain={props.domain}><TenantTradeInner {...props}/></MaintenanceProvider>;}
+function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVerify,refreshAccount}){
+ const maintenance=useMaintenance();
  const nav=useNavigate(),location=useLocation();
  const [resultQueue,setResultQueue]=useState([]);const claimed=useRef(new Set());
  const [state,setState]=useState(()=>confirmedDemo(account.demo,account,domain)?account.demo:empty),[error,setError]=useState(''),[accountType,setAccountType]=useState(()=>accountPref(undefined,domain,account.id));
@@ -106,6 +111,7 @@ export default function TenantTradeV80({brand,domain,account,api,readSession,log
   },500);return()=>clearInterval(interval);},[run]);
  useEffect(()=>{const unlock=async()=>{try{await SoundManager.unlockFromUserGesture?.();await SoundManager.init?.();}catch{}};window.addEventListener('pointerdown',unlock,{once:true});return()=>window.removeEventListener('pointerdown',unlock);},[]);
  const openTrade=useCallback(t=>{
+   if(maintenance.tradingLocked){setError(maintenance.enabled?maintenance.message:'Não foi possível confirmar o estado de manutenção. Aguarde e tente novamente.');return;}
    if(accountType!=='DEMO'){setError('A conta real ainda não está disponível. Selecione a conta demo.');return;}
    if(!market.getOpenState(t.symbol).isOpen){setError('Mercado fechado.');return;}
    if(stateRef.current.revision<0){setError('Carregue a carteira antes de operar.');return;}
@@ -115,7 +121,7 @@ export default function TenantTradeV80({brand,domain,account,api,readSession,log
    const q=chartTf?quoteFor(store,t.symbol,chartTf):null;
    if(!freshQuote(q,now)){setError('Cotação atual indisponível. Aguarde a atualização do gráfico.');return;}
    void run('open',{id:crypto.randomUUID(),symbol:t.symbol,timeframe:chartTf,expiration_label:t.expirationLabel,direction:t.direction,amount:t.amount,price:q.price,expires_ms:t.expirationTime});
- },[run,accountType,market]);
+ },[run,accountType,market,maintenance.tradingLocked,maintenance.enabled,maintenance.message]);
  const resetDemo=useCallback(()=>run('reset'),[run]);
  const auth=useMemo(()=>({tenantDemo:true,user:{id:account.id,email:account.email},profile:{...details?.details,currency:account.currency,country_code:account.country_code,email:account.email,email_verified:account.email_verified,updated_at:details?.updated_at},loading:false,sessionReady:true,profileReady:!profileLoading,profileLoading,isAuthenticated:true,avatarUrl:details?.avatar||null,upsertProfile,refreshProfile,signOut:async()=>{await logout();return {error:null};}}),[account,logout,details,profileLoading,upsertProfile,refreshProfile]);
  const balance=useMemo(()=>({balance:accountType==='DEMO'?state.balance:real?.balance??null,ready:state.revision>=0&&real!==null,readyByType:{DEMO:state.revision>=0,REAL:real!==null},balances:{REAL:real?.balance??null,DEMO:state.balance},realBalance:real?.balance??null,demoBalance:state.balance,resetDemoBalance:resetDemo}),[state,real,accountType,resetDemo]);

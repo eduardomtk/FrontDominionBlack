@@ -1,65 +1,13 @@
-// src/services/maintenance.api.js
-import { supabase } from "@/services/supabaseClient";
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const PUBLIC_FN = import.meta.env.VITE_MAINTENANCE_PUBLIC_FN || "public-maintenance-settings";
-
-function fnUrl(path) {
-  if (!SUPABASE_URL) return null;
-  return `${SUPABASE_URL}/functions/v1/${path}`;
+import { allowLegacy, normalizeHost } from '../domainGateV67.mjs';
+const ENV=import.meta.env;
+export function maintenanceDomain(host,env=ENV){
+ return allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_PREVIEW_HOST})?'dominionblack.com':normalizeHost(host);
 }
-
-async function tryJson(url, options = {}) {
-  // ✅ user normal: pode ter token, mas NÃO manda x-admin-secret
-  let authHeaders = {};
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-  } catch {
-    authHeaders = {};
-  }
-
-  const hasBody = options.body !== undefined && options.body !== null;
-  const contentTypeHeader =
-    hasBody && !(options.body instanceof FormData)
-      ? { "Content-Type": "application/json" }
-      : {};
-
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      ...contentTypeHeader,
-      ...authHeaders,
-      ...(options.headers || {}),
-    },
-  });
-
-  const text = await res.text().catch(() => "");
-  let parsed = null;
-
-  try {
-    parsed = text ? JSON.parse(text) : null;
-  } catch {
-    parsed = null;
-  }
-
-  if (!res.ok) {
-    const payload = parsed || { raw: text || `HTTP ${res.status}` };
-    const msg =
-      payload?.error ||
-      payload?.message ||
-      payload?.detail ||
-      payload?.raw ||
-      `HTTP ${res.status}`;
-    throw new Error(msg);
-  }
-
-  return parsed ?? (text || null);
-}
-
-export async function fetchPublicMaintenanceSettings() {
-  const url = fnUrl(PUBLIC_FN);
-  if (!url) throw new Error("VITE_SUPABASE_URL não definido no .env");
-  return await tryJson(url, { method: "GET" });
+export async function fetchPublicMaintenanceSettings(domain=maintenanceDomain(window.location.hostname)){
+ const url=String(ENV.VITE_SUPABASE_URL||'').replace(/\/$/,''),key=String(ENV.VITE_SUPABASE_ANON_KEY||'');
+ if(url!=='https://bncqfvifoctxourqimul.supabase.co'||!key||!domain)throw Error('Configuração de manutenção indisponível.');
+ const r=await fetch(`${url}/rest/v1/rpc/db_wl_maintenance_public_v104`,{method:'POST',headers:{apikey:key,...(key.startsWith('eyJ')?{Authorization:`Bearer ${key}`}:{}) ,'Content-Type':'application/json'},body:JSON.stringify({p_domain:domain}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});
+ if(!r.ok)throw Error('Não foi possível conferir a manutenção.');
+ const v=await r.json();if(!v||v.domain!==domain||['enabled','view_only','block_trading','global_enabled','local_enabled'].some(k=>typeof v[k]!=='boolean')||typeof v.message!=='string'||(v.global_enabled&&(!v.enabled||!v.block_trading)))throw Error('Resposta de manutenção inválida.');
+ return {ok:true,key:'maintenance',value:v};
 }
