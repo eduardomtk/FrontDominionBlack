@@ -36,7 +36,7 @@ import SoundManager from './sound/SoundManager';
 import './tenantTradeV80.css';
 const empty=Object.freeze({active:[],history:[],balance:null,revision:-1});
 const panelNames={deposit:'Depósito',withdraw:'Saque',wallet:'Histórico',support:'Suporte',history:'Histórico',profile:'Perfil'};
-function useSharedMarket(){const [snapshot,setSnapshot]=useState(null),[now,setNow]=useState(Date.now);useEffect(()=>{let active=true,busy=false;const load=async()=>{if(busy)return;busy=true;try{const {data,error}=await supabase.rpc('db_wl_market_catalog_v81');if(error)throw error;const next=catalogModel(data);if(active){setSnapshot(next);setNow(Date.now());}}catch{if(active)setSnapshot(null);}finally{busy=false;}};void load();const poll=setInterval(load,4000),tick=setInterval(()=>setNow(Date.now()),1000);return()=>{active=false;clearInterval(poll);clearInterval(tick);};},[]);return useMemo(()=>marketView(snapshot,now),[snapshot,now]);}
+function useSharedMarket(domain,tenantId){const [snapshot,setSnapshot]=useState(null),[now,setNow]=useState(Date.now);useEffect(()=>{let active=true,busy=false;const load=async()=>{if(busy)return;busy=true;try{const {data,error}=await supabase.rpc('db_wl_market_catalog_v105',{p_domain:domain});if(error)throw error;if(data?.domain!==domain||data?.tenant_id!==tenantId)throw Error('Catálogo de outra corretora recusado.');const next=catalogModel(data);if(active){setSnapshot(next);setNow(Date.now());}}catch{if(active)setSnapshot(null);}finally{busy=false;}};void load();const poll=setInterval(load,4000),tick=setInterval(()=>setNow(Date.now()),1000);return()=>{active=false;clearInterval(poll);clearInterval(tick);};},[domain,tenantId]);return useMemo(()=>marketView(snapshot,now),[snapshot,now]);}
 function DemoWorkspace({brand,scope,account,activePanel,setPanel,state,real,accountType,error,refresh,resetDemo,tenantProfile,financialScope}){
  const viewport=useTradingViewport(),{symbol,setSymbol}=usePairUI(),market=useMarketConfigs(),{isGlobalLoading}=useUILoading();
  const [profileTab,setProfileTab]=useState('perfil');
@@ -73,7 +73,7 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
  const activePanel=panelNames[location.pathname.slice(1)]?location.pathname.slice(1):null;
  const setPanel=useCallback(p=>nav(p&&panelNames[p]?'/'+p:'/trade',{replace:true}),[nav]);
  const scope=`${domain}:${account.id}`;
- const market=useSharedMarket();
+ const market=useSharedMarket(domain,account.tenant_id);
  const [details,setDetails]=useState(null),[profileLoading,setProfileLoading]=useState(true),[profileError,setProfileError]=useState('');
  const identityRef=useRef(account);identityRef.current=account;
  const profileCommand=useCallback(async(command,payload={})=>{const r=await api('profile',{session:readSession(),command,payload});if(!validProfile(r.result,identityRef.current,domain))throw Error('Resposta do perfil recusada.');setDetails(previous=>{if(previous?.tenant_id===r.result.tenant_id&&previous?.user_id===r.result.user_id&&Date.parse(previous.updated_at)>Date.parse(r.result.updated_at))return previous;return r.result;});return r.result;},[api,domain,readSession]);
