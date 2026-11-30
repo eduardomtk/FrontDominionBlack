@@ -6,5 +6,6 @@ export function validateReadModel(value,{tenantId,domain,userId=null,mode}) {
   if (mode==='customer') for(const k of ['deposits','withdrawals','bonuses','trades']) {
     if (!Array.isArray(value[k]) || value[k].length>20 || value[k].some(x=>!x || typeof x.id!=='string' || !['BRL','USD','EUR'].includes(x.currency) || !['number','string'].includes(typeof x.amount) || !Number.isFinite(Number(x.amount)) || Number(x.amount)<=0 || typeof x.status!=='string')) throw Error('Histórico inválido.');
   }
+  if(mode==='customer'&&(!Array.isArray(value.adjustments)||value.adjustments.length>20||value.adjustments.some(x=>!x||typeof x.id!=='string'||!['BRL','USD','EUR'].includes(x.currency)||!['number','string'].includes(typeof x.amount)||!Number.isFinite(Number(x.amount))||!(x.status==='admin_credit'&&Number(x.amount)>0||x.status==='admin_debit'&&Number(x.amount)<0))))throw Error('Histórico de ajustes inválido.');
   return value;
 }
