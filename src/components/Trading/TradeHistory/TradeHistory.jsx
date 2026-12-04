@@ -15,7 +15,7 @@ const OVERLAY_CLOSE_EVENT = "tradepro:overlay-close";
 // ✅ reserva de altura da bottom bar (hora atual / som / fullscreen)
 const BOTTOM_BAR_PX = 26;
 
-export default function TradeHistory({ onClose, onOpenSummary }) {
+export default function TradeHistory({ onClose, onOpenSummary, historyStatus }) {
   const { t } = useTranslation("tradeHistory");
   const { trades } = useTrade();
   const { tenantDemo, profile } = useTradingAuth();
@@ -241,7 +241,11 @@ export default function TradeHistory({ onClose, onOpenSummary }) {
           </header>
 
           <div className={styles.list}>
-            {trades.length === 0 ? (
+            {historyStatus?.error ? (
+              <div className={styles.empty} role="alert">{historyStatus.error}</div>
+            ) : historyStatus?.loading ? (
+              <div className={styles.empty} role="status">Carregando operações...</div>
+            ) : trades.length === 0 ? (
               <div className={styles.empty}>{t("empty")}</div>
             ) : (
               trades.map((tradeItem) => {

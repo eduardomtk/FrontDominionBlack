@@ -1,4 +1,5 @@
-import TenantFinancialV100 from "@/TenantFinancialV100.jsx";
+import {useTenantReadV109} from "@/useTenantReadV109.js";
+import {tenantHistoryRows} from "@/tenantReadV109.mjs";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -692,6 +693,7 @@ export default function WalletModal({
     }
     return { from: null, to: null };
   }, [historyRange, historyFrom, historyTo]);
+  const tenantStatement = useTenantReadV109(tenantWallet?.financialScope, {view:"history",account:accountType === "REAL" ? "REAL" : "DEMO",enabled:!!tenantWallet && isOpen && tab === "history",from:resolvedRange.from && Number.isFinite(resolvedRange.from.getTime()) ? resolvedRange.from.toISOString() : null,to:resolvedRange.to && Number.isFinite(resolvedRange.to.getTime()) ? resolvedRange.to.toISOString() : null,interval:5000});
 
   // ==========================
   // ✅ DEPÓSITO (MERCADO PAGO)
@@ -1589,16 +1591,12 @@ const hasActiveBonusLock = useMemo(() => {
 
   const loadHistory = useCallback(async () => {
     const uid = user?.id;
-    if (!uid) return;
+    if (!uid || tenantWallet) return;
     try {
       setHistoryLoading(true);
       setHistoryError("");
       const range = resolvedRange || { from: null, to: null };
-      if (tenantWallet) {
-        const rows = accountType === "DEMO" ? tenantWallet.history : [];
-        setHistoryRows((rows || []).filter(r => (!range.from || Date.parse(r.opened_at) >= range.from.getTime()) && (!range.to || Date.parse(r.opened_at) <= range.to.getTime())).map(r => mapOpRow({...r, created_at:r.opened_at, currency:accountCurrency, account_type:"DEMO", payout:Number(r.amount)+Number(r.profit)})));
-        return;
-      }
+      if (tenantWallet) return;
       const [depRes, wRes, opsRes, ledgerRes] = await Promise.all([
         supabase.from("deposits").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(500),
         supabase.from("withdrawals").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(500),
@@ -1645,8 +1643,8 @@ const hasActiveBonusLock = useMemo(() => {
       supabase.removeChannel(historyRtRef.current);
       historyRtRef.current = null;
     }
-    void loadHistory();
     if (tenantWallet) return;
+    void loadHistory();
     const ch = supabase
       .channel(`wallet:history:rt:${uid}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "deposits", filter: `user_id=eq.${uid}` }, () => {
@@ -1686,9 +1684,13 @@ const hasActiveBonusLock = useMemo(() => {
 
   const historyLabel = historyKindKey === "deposit" ? t("wallet:history.kind.deposit") : historyKindKey === "withdraw" ? t("wallet:history.kind.withdraw") : t("wallet:history.kind.ops");
 
+  const tenantRows = tenantStatement.data ? tenantHistoryRows(tenantStatement.data,{deposit:mapDepositRow,withdraw:mapWithdrawRow,op:mapOpRow,adjust:mapAdminLedgerRow}) : [];
+  const visibleHistoryRows = tenantWallet ? tenantRows : historyRows;
+  const visibleHistoryError = tenantWallet ? tenantStatement.error : historyError;
+  const visibleHistoryLoading = tenantWallet ? tenantStatement.loading : historyLoading;
   const historyFiltered = useMemo(() => {
     const { from, to } = resolvedRange;
-    const list = (historyRows || []).filter((x) => {
+    const list = (visibleHistoryRows || []).filter((x) => {
       if (!x) return false;
       if (historyKindKey === "deposit" && x.type !== "deposit") return false;
       if (historyKindKey === "withdraw" && x.type !== "withdraw") return false;
@@ -1700,7 +1702,7 @@ const hasActiveBonusLock = useMemo(() => {
     });
     list.sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
     return list;
-  }, [historyRows, historyKindKey, resolvedRange]);
+  }, [visibleHistoryRows, historyKindKey, resolvedRange]);
 
   /**
    * ✅ Resumo de operações (igual Admin):
@@ -2287,9 +2289,10 @@ try { window.focus(); window.print(); } catch (e) {}
             </button>
           </div>
           <div className={`${styles.body} ${bodyScrollOn ? styles.bodyScroll : ""}`}>
-            {tenantWallet?.financialScope && tab === "history" && <TenantFinancialV100 key={`${tenantWallet.financialScope.tenantId}:${tenantWallet.financialScope.userId}`} scope={tenantWallet.financialScope}/> }
-            {tenantWallet && tab !== "history" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>Saldo real: {tenantWallet.real ? moneyText(tenantWallet.real.balance, tenantWallet.real.currency) : "Indisponível"}. Depósitos e saques ainda não habilitados.</p>}
-            {tenantWallet && tab === "history" && historyKindKey === "ops" && accountType === "DEMO" && <p role="note" style={{padding:"8px 16px",color:"#b8c5d5"}}>Últimas 100 operações da conta demo, conforme o período selecionado.</p>}
+            {tenantWallet && tab === "deposit" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>O meio de pagamento desta corretora ainda não está disponível para cobranças reais.</p>}
+            {tenantWallet && tab === "withdraw" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>A solicitação de saque desta corretora ainda não está conectada ao fluxo de aprovação.</p>}
+            {tenantWallet?.walletStatus && <p role="status" style={{padding:"8px 16px"}}>Não foi possível atualizar o saldo. Exibindo o último valor confirmado.</p>}
+            {tenantWallet && tab === "history" && historyKindKey === "ops" && accountType === "DEMO" && <p role="note" style={{padding:"8px 16px",color:"#b8c5d5"}}>Até 500 operações da conta demo no período selecionado.</p>}
             {/* DEPÓSITO */}
             {tab === "deposit" && (
               <div className={styles.depositWrap}>
@@ -2862,13 +2865,13 @@ try { window.focus(); window.print(); } catch (e) {}
                     <span className={styles.exportIcon}>⭳</span> {t("wallet:history.export_pdf")}
                   </button>
                 </div>
-                {historyError ? (
+                {visibleHistoryError ? (
                   <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
-                    <span style={{ color: "#ff6b6b" }}>{historyError}</span>
+                    <span style={{ color: "#ff6b6b" }}>{visibleHistoryError}</span>
                   </div>
                 ) : null}
                 <div className={styles.table}>
-                  {historyLoading ? <div className={styles.historyLoadingOverlay}>{t("wallet:history.loading")}</div> : null}
+                  {visibleHistoryLoading ? <div className={styles.historyLoadingOverlay}>{t("wallet:history.loading")}</div> : null}
                   <div className={styles.thead}>
                     <div>{t("wallet:table.date")}</div>
                     <div>{historyKindKey === "ops" ? t("wallet:table.order") : t("wallet:table.method")}</div>
@@ -2936,7 +2939,7 @@ try { window.focus(); window.print(); } catch (e) {}
                                   <span className={`${styles.statusChip} ${getStatusChipVariantClass(statusVisual, h?.statusKind)}`}>
                                     {statusVisual || "-"}
                                   </span>
-                                  {historyKindKey === "withdraw" && String(h?.rawStatus || "").toUpperCase() === "PENDING" && h?.id ? (
+                                  {!tenantWallet && historyKindKey === "withdraw" && String(h?.rawStatus || "").toUpperCase() === "PENDING" && h?.id ? (
                                     <button
                                       type="button"
                                       className={styles.historyCancelBtn}
