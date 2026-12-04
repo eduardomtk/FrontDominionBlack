@@ -34,6 +34,8 @@ import {TenantMark,tenantTheme} from './TenantBrandV75';
 import {quoteFor,freshQuote,expiryQuote,toTrade} from './tenantDemoV80.mjs';
 import {useTenantReadV109} from './useTenantReadV109.js';
 import {toTenantTrade} from './tenantReadV109.mjs';
+import {useTenantRealTradeV110} from './useTenantRealTradeV110.js';
+import {toRealTrade} from './tenantRealTradeV110.mjs';
 import SoundManager from './sound/SoundManager';
 import './tenantTradeV80.css';
 const empty=Object.freeze({active:[],history:[],balance:null,revision:-1});
@@ -70,6 +72,10 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
  const [state,setState]=useState(()=>confirmedDemo(account.demo,account,domain)?account.demo:empty),[error,setError]=useState(''),[accountType,setAccountType]=useState(()=>accountPref(undefined,domain,account.id));
  const [real,setReal]=useState(()=>realWallet(account,domain));
  const financialScope=useMemo(()=>({tenantId:account.tenant_id,domain,userId:account.id,currency:account.currency,readSession}),[account.tenant_id,account.id,account.currency,domain,readSession]);
+ const onRealResults=useCallback(closed=>setResultQueue(q=>[...q,...closed.filter(t=>!q.some(x=>x.key===t.key))]),[]);
+ const realTrade=useTenantRealTradeV110(financialScope,accountType==='REAL',onRealResults);
+ const realSnapshot=realTrade.snapshot;
+ const displayedReal=useMemo(()=>accountType==='REAL'&&realSnapshot?{currency:realSnapshot.currency,balance:realSnapshot.balance,cash:realSnapshot.cash,bonus:realSnapshot.bonus}:real,[realSnapshot,real,accountType]);
  const walletRead=useTenantReadV109(financialScope,{view:'wallet',interval:3000});
  useEffect(()=>{if(walletRead.data?.wallet)setReal(walletRead.data.wallet);},[walletRead.data]);
  const stateRef=useRef(state),pending=useRef(false),alive=useRef(true),lastPoll=useRef(Date.now());
@@ -108,7 +114,7 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
  useEffect(()=>{if(walletRead.data)return;const next=realWallet(account,domain);if(next)setReal(next);else setBootError('Não foi possível confirmar a carteira real.');},[account,domain,walletRead.data]);
  const retryBoot=useCallback(async()=>{setBootError('');try{if(!realWallet(identityRef.current,domain)){const a=await refreshAccount();const w=realWallet(a,domain);if(!w||a.id!==account.id||a.tenant_id!==account.tenant_id)throw Error('Não foi possível confirmar a carteira real.');setReal(w);if(confirmedDemo(a.demo,a,domain)&&Number(a.demo.revision)>=Number(stateRef.current.revision)){stateRef.current=a.demo;setState(a.demo);}}if(stateRef.current.revision<0)await run('state');}catch(e){setBootError(e.message||'Não foi possível consultar a carteira.');}},[refreshAccount,domain,account.id,account.tenant_id,run]);
  // Keep every active position subscribed, even when the user changes the visible asset.
- const pinKey=state.active.map(t=>`${t.symbol}|${t.timeframe}`).sort().join(',');
+ const pinKey=[...state.active,...(realSnapshot?.active||[])].map(t=>`${t.symbol}|${t.timeframe}`).sort().join(',');
  useEffect(()=>{const keys=[...new Set(pinKey.split(',').filter(Boolean))];const store=useMarketStore.getState();for(const key of keys){const [pair,timeframe]=key.split('|');store.pinPair({pair,timeframe});}return()=>{for(const key of keys){const [pair,timeframe]=key.split('|');useMarketStore.getState().unpinPair({pair,timeframe});}};},[pinKey]);
  useEffect(()=>{const interval=setInterval(()=>{
    if(pending.current||!alive.current||stateRef.current.revision<0)return;
@@ -119,8 +125,8 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
  useEffect(()=>{const unlock=async()=>{try{await SoundManager.unlockFromUserGesture?.();await SoundManager.init?.();}catch{}};window.addEventListener('pointerdown',unlock,{once:true});return()=>window.removeEventListener('pointerdown',unlock);},[]);
  const openTrade=useCallback(t=>{
    if(maintenance.tradingLocked){setError(maintenance.enabled?maintenance.message:'Não foi possível confirmar o estado de manutenção. Aguarde e tente novamente.');return;}
-   if(accountType!=='DEMO'){setError('Negociação real indisponível: a liquidação financeira desta corretora ainda não está conectada.');return;}
    if(!market.getOpenState(t.symbol).isOpen){setError('Mercado fechado.');return;}
+   if(accountType==='REAL'){setError('');void realTrade.open(t);return;}
    if(stateRef.current.revision<0){setError('Carregue a carteira antes de operar.');return;}
    const store=useMarketStore.getState();const now=Number(store.getServerNowMs?.()||Date.now());
    // The original panel's timeframe field is the expiration interval; find the subscribed chart feed.
@@ -128,12 +134,14 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
    const q=chartTf?quoteFor(store,t.symbol,chartTf):null;
    if(!freshQuote(q,now)){setError('Cotação atual indisponível. Aguarde a atualização do gráfico.');return;}
    void run('open',{id:crypto.randomUUID(),symbol:t.symbol,timeframe:chartTf,expiration_label:t.expirationLabel,direction:t.direction,amount:t.amount,price:q.price,expires_ms:t.expirationTime});
- },[run,accountType,market,maintenance.tradingLocked,maintenance.enabled,maintenance.message]);
+ },[run,accountType,market,maintenance.tradingLocked,maintenance.enabled,maintenance.message,realTrade.open]);
  const resetDemo=useCallback(()=>run('reset'),[run]);
  const auth=useMemo(()=>({tenantDemo:true,user:{id:account.id,email:account.email},profile:{...details?.details,currency:account.currency,country_code:account.country_code,email:account.email,email_verified:account.email_verified,updated_at:details?.updated_at},loading:false,sessionReady:true,profileReady:!profileLoading,profileLoading,isAuthenticated:true,avatarUrl:details?.avatar||null,upsertProfile,refreshProfile,signOut:async()=>{await logout();return {error:null};}}),[account,logout,details,profileLoading,upsertProfile,refreshProfile]);
- const balance=useMemo(()=>({balance:accountType==='DEMO'?state.balance:real?.balance??null,ready:state.revision>=0&&real!==null,readyByType:{DEMO:state.revision>=0,REAL:real!==null},balances:{REAL:real?.balance??null,DEMO:state.balance},realBalance:real?.balance??null,demoBalance:state.balance,resetDemoBalance:resetDemo}),[state,real,accountType,resetDemo]);
+ const balance=useMemo(()=>({balance:accountType==='DEMO'?state.balance:displayedReal?.balance??null,ready:state.revision>=0&&real!==null,readyByType:{DEMO:state.revision>=0,REAL:real!==null},balances:{REAL:displayedReal?.balance??null,DEMO:state.balance},realBalance:displayedReal?.balance??null,demoBalance:state.balance,resetDemoBalance:resetDemo}),[state,displayedReal,real,accountType,resetDemo]);
  const acknowledgeResult=useCallback(key=>setResultQueue(q=>q.filter(t=>t.key!==key)),[]);const claimResultSound=useCallback(key=>{if(claimed.current.has(key))return false;claimed.current.add(key);return true;},[]);
- const trades=useMemo(()=>({allActiveTrades:state.active.map(toTrade),activeTrades:accountType==='DEMO'?state.active.map(toTrade):[],trades:activePanel==='history'?readTrades:accountType==='DEMO'?state.history.map(toTrade):[],maxTrades:3,openTrade,resultQueue,acknowledgeResult,claimResultSound}),[state,accountType,openTrade,resultQueue,acknowledgeResult,claimResultSound,activePanel,readTrades]);
+ const realActive=useMemo(()=>(realSnapshot?.active||[]).map(toRealTrade),[realSnapshot]);
+ const realHistory=useMemo(()=>(realSnapshot?.history||[]).map(toRealTrade),[realSnapshot]);
+ const trades=useMemo(()=>({allActiveTrades:[...state.active.map(toTrade),...realActive],activeTrades:accountType==='DEMO'?state.active.map(toTrade):realActive,trades:activePanel==='history'&&historyRead.data?readTrades:accountType==='DEMO'?state.history.map(toTrade):realHistory,maxTrades:3,tradePending:accountType==='REAL'&&realTrade.busy,openTrade,resultQueue,acknowledgeResult,claimResultSound}),[state,realActive,realHistory,accountType,realTrade.busy,openTrade,resultQueue,acknowledgeResult,claimResultSound,activePanel,readTrades,historyRead.data]);
  if(!balance.ready)return <TenantLoading brand={brand} error={bootError} retry={retryBoot}/>;
- return <TradingAuthContext.Provider value={auth}><AccountContext.Provider value={{accountType,accountReady:true,switchAccount}}><BalanceContext.Provider value={balance}><TradeContext.Provider value={trades}><MarketConfigContext.Provider value={market}><UILoadingProvider><LocaleProvider><PairUIProvider tenantScope={scope}><CandleEngineProvider><ChartViewProvider userId={scope}><IndicatorsProvider><DemoWorkspace brand={brand} scope={scope} account={account} activePanel={activePanel} setPanel={setPanel} state={state} real={real} accountType={accountType} error={error} refresh={()=>run('state')} resetDemo={resetDemo} tenantProfile={tenantProfile} financialScope={financialScope} historyStatus={{loading:historyRead.loading,error:historyRead.error}} walletStatus={walletRead.error}/></IndicatorsProvider></ChartViewProvider></CandleEngineProvider></PairUIProvider></LocaleProvider></UILoadingProvider></MarketConfigContext.Provider></TradeContext.Provider></BalanceContext.Provider></AccountContext.Provider></TradingAuthContext.Provider>;
+ return <TradingAuthContext.Provider value={auth}><AccountContext.Provider value={{accountType,accountReady:true,switchAccount}}><BalanceContext.Provider value={balance}><TradeContext.Provider value={trades}><MarketConfigContext.Provider value={market}><UILoadingProvider><LocaleProvider><PairUIProvider tenantScope={scope}><CandleEngineProvider><ChartViewProvider userId={scope}><IndicatorsProvider><DemoWorkspace brand={brand} scope={scope} account={account} activePanel={activePanel} setPanel={setPanel} state={state} real={displayedReal} accountType={accountType} error={error||(accountType==='REAL'?realTrade.error:'')} refresh={()=>{setError('');return accountType==='REAL'?realTrade.refresh():run('state');}} resetDemo={resetDemo} tenantProfile={tenantProfile} financialScope={financialScope} historyStatus={{loading:historyRead.loading,error:historyRead.error}} walletStatus={walletRead.error}/></IndicatorsProvider></ChartViewProvider></CandleEngineProvider></PairUIProvider></LocaleProvider></UILoadingProvider></MarketConfigContext.Provider></TradeContext.Provider></BalanceContext.Provider></AccountContext.Provider></TradingAuthContext.Provider>;
 }

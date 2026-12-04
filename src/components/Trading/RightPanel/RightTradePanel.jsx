@@ -305,7 +305,7 @@ const RightTradePanel = ({ onHoverAction }) => {
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
   const [mobileTab, setMobileTab] = useState("operation");
 
-  const { openTrade, activeTrades, maxTrades, trades } = useTrade();
+  const { openTrade, activeTrades, maxTrades, trades, tradePending = false } = useTrade();
   const { balance } = useBalance();
   const { accountType } = useAccount();
 
@@ -418,7 +418,7 @@ const RightTradePanel = ({ onHoverAction }) => {
   }
 
   function handleTrade(direction) {
-    if (!sessionReady) return;
+    if (!sessionReady || tradePending) return;
     if (tradingLocked) {
       console.warn("[MAINTENANCE] Trading locked:", maintenanceMessage);
       return;
@@ -483,6 +483,7 @@ const RightTradePanel = ({ onHoverAction }) => {
 
   const buttonsDisabled =
     !sessionReady ||
+    tradePending ||
     tradingLocked ||
     !isMarketOpen ||
     !lastPrice ||
