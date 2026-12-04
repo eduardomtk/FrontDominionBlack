@@ -1,3 +1,4 @@
+import {tenantBonusCommand} from "@/tenantBonusV111.mjs";
 import {useTenantReadV109} from "@/useTenantReadV109.js";
 import {tenantHistoryRows} from "@/tenantReadV109.mjs";
 import {tenantWithdrawCommand,withdrawalRequestKey} from "@/tenantWithdrawV1010.mjs";
@@ -408,6 +409,8 @@ export default function WalletModal({
   const [hasPromo, setHasPromo] = useState(false);
   const [promoCode, setPromoCode] = useState("");
   const [promoApplied, setPromoApplied] = useState(false);
+  const tenantBonusStatusFlight = useRef(null);
+  const tenantPromoInputRef = useRef(null);
   
   // ✅ bônus real
   const [promoBusy, setPromoBusy] = useState(false);
@@ -634,16 +637,18 @@ export default function WalletModal({
     return [60, 100, 200, 500, 1000, 5000, 10000, 15000];
   }, [accountCurrency]);
   const canDeposit = depositNumber >= minDepositAmount;
+  tenantPromoInputRef.current = {code:String(promoCode||"").trim().toUpperCase(), amount:depositNumber, active:hasPromo, scope:tenantWallet?.financialScope};
 
   // ==========================
   // ✅ BÔNUS APLICADO (valor recebido = depósito + bônus)
   // ==========================
   const appliedBonusAmount = useMemo(() => {
     if (!promoApplied || !promoMeta) return 0;
+    if (tenantWallet) return promoMeta.previewOnly && promoMeta.deposit_amount === depositNumber ? promoMeta.bonus_amount : 0;
     const pct = Number(promoMeta?.bonus_percent) || 0;
     if (pct <= 0) return 0;
     return (depositNumber * pct) / 100;
-  }, [promoApplied, promoMeta, depositNumber]);
+  }, [promoApplied, promoMeta, depositNumber, tenantWallet]);
 
   const receiveTotal = useMemo(() => {
     return depositNumber + appliedBonusAmount;
@@ -652,6 +657,9 @@ export default function WalletModal({
   // se usuário mudar valor do depósito e cair abaixo do mínimo do bônus, des-aplica automaticamente
   useEffect(() => {
     if (!promoApplied || !promoMeta) return;
+    if (tenantWallet && promoMeta.deposit_amount !== depositNumber) {
+      setPromoApplied(false); setPromoMeta(null); setPromoError("Valor alterado. Consulte o código novamente."); return;
+    }
     const minDep = Number(promoMeta?.min_deposit) || 0;
     if (minDep > 0 && depositNumber > 0 && depositNumber < minDep) {
       setPromoApplied(false);
@@ -729,7 +737,7 @@ export default function WalletModal({
   // ✅ BÔNUS: validação real (bonus_codes + bonus_usages)
   // ==========================
   const validateBonusCode = async ({ codeRaw, amount }) => {
-    if (tenantWallet) throw new Error("Bônus indisponível nesta corretora.");
+    if (tenantWallet) return tenantBonusCommand(tenantWallet.financialScope,"preview",{code:codeRaw,amount});
     const uid = user?.id || null;
     const code = safeUpper(codeRaw);
     if (!code) throw new Error("Digite um código promocional.");
@@ -1244,7 +1252,17 @@ export default function WalletModal({
   }
 
   const fetchActiveBonusUsage = async (uid) => {
-    if (tenantWallet) { setBonusUsage(null); return null; }
+    if (tenantWallet) {
+      const scope=tenantWallet.financialScope;
+      if (tenantBonusStatusFlight.current?.scope===scope) return tenantBonusStatusFlight.current.task;
+      const task=(async()=>{setBonusUsageBusy(true);setBonusUsageError("");
+        try{const row=await tenantBonusCommand(scope,"status");if(tenantPromoInputRef.current?.scope===scope)setBonusUsage(row);return row;}
+        catch(e){if(tenantPromoInputRef.current?.scope===scope){setBonusUsage(null);setBonusUsageError(e.message||"Não foi possível consultar o bônus ativo.");}return null;}
+        finally{if(tenantPromoInputRef.current?.scope===scope)setBonusUsageBusy(false);}
+      })();
+      tenantBonusStatusFlight.current={scope,task};
+      try{return await task;}finally{if(tenantBonusStatusFlight.current?.task===task)tenantBonusStatusFlight.current=null;}
+    }
     if (!uid) return null;
     setBonusUsageBusy(true);
     setBonusUsageError("");
@@ -1302,6 +1320,13 @@ export default function WalletModal({
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, tab, user?.id]);
+
+  useEffect(() => {
+    if (!tenantWallet || !isOpen || !user?.id || !["withdraw","deposit"].includes(tab)) return;
+    const timer=setInterval(()=>{void fetchActiveBonusUsage(user.id);},10000);
+    return ()=>clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[isOpen,tab,user?.id,tenantWallet?.financialScope]);
 
   // ✅ quando o saldo REAL mudar (realtime do wallets), revalida limites (sem esperar o intervalo)
   useEffect(() => {
@@ -2098,7 +2123,12 @@ try { window.focus(); window.print(); } catch (e) {}
       if (bonusUsage) {
         throw new Error("Você já possui um bônus ativo. Conclua ou cancele para aplicar outro.");
       }
+      const requestedScope=tenantWallet?.financialScope;
       const meta = await validateBonusCode({ codeRaw: code, amount: depositNumber });
+      if (tenantWallet) {
+        const latest=tenantPromoInputRef.current;
+        if (!latest?.active || latest.scope!==requestedScope || latest.code!==code.toUpperCase() || latest.amount!==depositNumber) return;
+      }
       if (!meta?.bonus_percent || meta.bonus_percent <= 0) {
         throw new Error("Este bônus está configurado com percentual inválido.");
       }
@@ -2126,6 +2156,7 @@ try { window.focus(); window.print(); } catch (e) {}
   // ✅ Termos e condições (dinâmico pelo bônus aplicado)
   const promoTermsModel = useMemo(() => {
     if (!promoApplied || !promoMeta) return null;
+    if (tenantWallet) return {minDep:promoMeta.min_deposit,maxDep:promoMeta.max_deposit,pct:promoMeta.bonus_percent,rolloverX:promoMeta.rollover_x,target:promoMeta.rollover_target};
     const minDep = clampNonNeg(toNumberSafe(promoMeta?.min_deposit) ?? 0) || 100;
     const maxDep = clampNonNeg(toNumberSafe(promoMeta?.max_deposit) ?? 0) || 5000;
     const pct = clampNonNeg(toNumberSafe(promoMeta?.bonus_percent) ?? 0);
@@ -2142,7 +2173,7 @@ try { window.focus(); window.print(); } catch (e) {}
       rolloverX,
       target,
     };
-  }, [promoApplied, promoMeta, depositNumber]);
+  }, [promoApplied, promoMeta, depositNumber, tenantWallet]);
 
   // ==========================
   // ✅ SOLICITAR SAQUE REAL (RPC)
@@ -2402,11 +2433,11 @@ try { window.focus(); window.print(); } catch (e) {}
                                 type="button"
                                 className={`${styles.promoApplyBtn} ${!String(promoCode || "").trim() || promoBusy ? styles.disabled : ""}`}
                                 onClick={applyPromo}
-                                disabled={!!tenantWallet || !String(promoCode || "").trim() || promoBusy}
+                                disabled={!String(promoCode || "").trim() || promoBusy}
                               >
                                 {promoBusy ? t("wallet:common.applying") : t("wallet:common.apply")}
                               </button>
-                              {promoApplied && <div className={styles.promoOk}>{t("wallet:common.code_applied")}</div>}
+                              {promoApplied && <div className={styles.promoOk}>{tenantWallet ? "Código válido · consulta" : t("wallet:common.code_applied")}</div>}
                             </div>
                             {promoError ? (
                               <div style={{ marginTop: 8, fontSize: 12, opacity: 0.95, color: "#ff6b6b" }}>
@@ -2421,7 +2452,18 @@ try { window.focus(); window.print(); } catch (e) {}
                             </div>
 
                             {/* ✅ Termos e Condições (após aplicar cupom) */}
-                            {promoApplied && promoMeta && promoTermsModel ? (
+                            {tenantWallet && promoApplied && promoMeta && promoTermsModel && (
+                              <div className={styles.bonusTcBox} role="note">
+                                <div className={styles.bonusTcTitle}>Condições cadastradas nesta corretora</div>
+                                <div className={styles.bonusTcBody}>
+                                  <div className={styles.bonusTcItem}>Bônus estimado: {moneyText(promoMeta.bonus_amount)} ({promoTermsModel.pct}%).</div>
+                                  <div className={styles.bonusTcItem}>Depósito mínimo: {moneyText(promoTermsModel.minDep)}{promoTermsModel.maxDep===null ? " · sem máximo cadastrado" : ` · máximo ${moneyText(promoTermsModel.maxDep)}`}.</div>
+                                  <div className={styles.bonusTcItem}>Rollover: {promoTermsModel.rolloverX}x do bônus · meta {moneyText(promoTermsModel.target)}.</div>
+                                  <div className={styles.bonusTcItem}>Apenas consulta de elegibilidade. Nenhum valor reservado ou creditado. Ativação por depósito real ainda indisponível.</div>
+                                </div>
+                              </div>
+                            )}
+                            {!tenantWallet && promoApplied && promoMeta && promoTermsModel ? (
                               <div className={styles.bonusTcBox}>
                                 <div className={styles.bonusTcTitle}>
                                   {t("wallet:bonus_tc.title", {
@@ -2463,7 +2505,7 @@ try { window.focus(); window.print(); } catch (e) {}
                             <path d="M6.5 9.5L12 15l5.5-5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         </span>
-                        <span className={styles.receiveTitle}>{t("wallet:deposit.you_receive")}</span>
+                        <span className={styles.receiveTitle}>{tenantWallet ? "Total estimado (não creditado)" : t("wallet:deposit.you_receive")}</span>
                       </div>
                       <div className={styles.receiveValue}>{moneyText(receiveTotal)}</div>
                       <button
