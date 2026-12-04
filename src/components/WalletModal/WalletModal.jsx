@@ -1,3 +1,4 @@
+import {ORIGINAL_DOMAIN, ORIGINAL_TENANT, fetchDepositLimits, withinPixLimits} from "@/depositLimitsV113.mjs";
 import {tenantBonusCommand} from "@/tenantBonusV111.mjs";
 import {useTenantReadV109} from "@/useTenantReadV109.js";
 import {tenantHistoryRows} from "@/tenantReadV109.mjs";
@@ -323,11 +324,28 @@ export default function WalletModal({
   const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
   const accountLocale = profile?.locale || i18n?.resolvedLanguage || undefined;
   const accountCurrencySymbol = getCurrencySymbol(accountCurrency);
-  const minDepositAmount = MIN_DEPOSIT_BY_CURRENCY[accountCurrency] ?? MIN_DEPOSIT_BRL;
+  const depositLimitDomain = tenantWallet ? tenantWallet.financialScope?.domain : ORIGINAL_DOMAIN;
+  const depositLimitTenant = tenantWallet ? tenantWallet.financialScope?.tenantId : ORIGINAL_TENANT;
+  const [depositLimitsState, setDepositLimitsState] = useState(null);
+  const [depositLimitsError, setDepositLimitsError] = useState("");
+  const depositLimits = depositLimitsState?.domain === depositLimitDomain && depositLimitsState?.tenant_id === depositLimitTenant ? depositLimitsState : null;
+  const minPixBrl = depositLimits?.min_pix_brl ?? MIN_DEPOSIT_BRL;
+  const maxPixBrl = depositLimits?.max_pix_brl ?? null;
+  const minDepositAmount = accountCurrency === "BRL" ? minPixBrl : (MIN_DEPOSIT_BY_CURRENCY[accountCurrency] ?? MIN_DEPOSIT_BRL);
   const minWithdrawAmount = MIN_WITHDRAW_BY_CURRENCY[accountCurrency] ?? MIN_WITHDRAW_BRL;
   const moneyText = useCallback((value, currency = accountCurrency) => formatCurrency(value, currency, currency === accountCurrency ? accountLocale : undefined), [accountCurrency, accountLocale]);
   const moneyValue = useCallback((value, currency = accountCurrency) => formatCurrencyValue(value, currency, currency === accountCurrency ? accountLocale : undefined), [accountCurrency, accountLocale]);
   const [tab, setTab] = useState(initialTab);
+  useEffect(() => {
+    if (!isOpen || tab !== "deposit" || !depositLimitDomain || !depositLimitTenant) return;
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 12000);
+    let active = true; setDepositLimitsState(null); setDepositLimitsError("");
+    fetchDepositLimits({domain:depositLimitDomain,tenantId:depositLimitTenant,url:import.meta.env.VITE_SUPABASE_URL,anon:import.meta.env.VITE_SUPABASE_ANON_KEY,signal:ctrl.signal})
+      .then(v=>{if(active)setDepositLimitsState(v);})
+      .catch(()=>{if(active)setDepositLimitsError("Não foi possível consultar os limites atuais. O servidor aplica a configuração da corretora.");})
+      .finally(()=>clearTimeout(timer));
+    return ()=>{active=false;clearTimeout(timer);ctrl.abort();};
+  }, [isOpen,tab,depositLimitDomain,depositLimitTenant]);
   
   // ✅ (mantido) vars usadas só fora do trading-host, se você quiser recorte "manual"
   const [overlayVars, setOverlayVars] = useState({
@@ -636,7 +654,7 @@ export default function WalletModal({
     if (accountCurrency === "EUR") return [10, 20, 50, 100, 200, 500, 1000];
     return [60, 100, 200, 500, 1000, 5000, 10000, 15000];
   }, [accountCurrency]);
-  const canDeposit = depositNumber >= minDepositAmount;
+  const canDeposit = accountCurrency === "BRL" ? (depositLimits ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) : depositNumber >= minDepositAmount;
   tenantPromoInputRef.current = {code:String(promoCode||"").trim().toUpperCase(), amount:depositNumber, active:hasPromo, scope:tenantWallet?.financialScope};
 
   // ==========================
@@ -2367,7 +2385,8 @@ try { window.focus(); window.print(); } catch (e) {}
                           <img src={pixLogo} alt="" className={styles.methodPixLogo} draggable={false} aria-hidden />
                           <div className={styles.methodInfo}>
                             <div className={styles.methodSub}>
-                              <div>{accountCurrency === "BRL" ? `${t("wallet:deposit.minimum")}: ${moneyText(minDepositAmount)}` : `${t("wallet:deposit.minimum")}: ${moneyText(minDepositAmount)} • Pix: ${moneyText(MIN_DEPOSIT_BRL, "BRL")}`}</div>
+                              <div>{depositLimits ? `Pix mínimo: ${moneyText(minPixBrl,"BRL")} · máximo: ${maxPixBrl===null?"não definido":moneyText(maxPixBrl,"BRL")}` : `Pix mínimo inicial: ${moneyText(MIN_DEPOSIT_BRL,"BRL")}`}</div>
+                              {accountCurrency!=="BRL" && <div>Limites em BRL verificados após a conversão pelo servidor.</div>}
                               <div>{t("wallet:deposit.processing_time")}</div>
                             </div>
                           </div>
@@ -2376,14 +2395,16 @@ try { window.focus(); window.print(); } catch (e) {}
                           <div className={styles.valuePrefix}>{accountCurrencySymbol}</div>
                           <input className={styles.valueInput} value={depositValue} onChange={(e) => setDepositValue(e.target.value)} inputMode="decimal" />
                         </div>
+                        {depositLimitsError && <div role="status" style={{fontSize:12,color:"#f4c77b"}}>{depositLimitsError}</div>}
+                        {accountCurrency==="BRL" && maxPixBrl!==null && depositNumber>maxPixBrl && <div role="alert" style={{color:"#ff6b6b",fontSize:12}}>Depósito máximo: {moneyText(maxPixBrl,"BRL")}.</div>}
                         {depositNumber > 0 && depositNumber < minDepositAmount ? (
                           <div style={{ marginTop: 8, fontSize: 12, opacity: 0.95, color: "#ff6b6b", fontWeight: 800 }}>
-                            Depósito mínimo da conta: {moneyText(minDepositAmount)} • Pix equivalente: {moneyText(MIN_DEPOSIT_BRL, "BRL")}.
+                            Depósito mínimo da conta: {moneyText(minDepositAmount)} • Pix equivalente: {moneyText(minPixBrl, "BRL")}.
                           </div>
                         ) : null}
 
                         <div className={styles.quickGrid}>
-                          {quickValues.map((v) => (
+                          {(accountCurrency==="BRL"&&depositLimits ? [...new Set([minPixBrl,...quickValues])].filter(v=>withinPixLimits(v,depositLimits)).sort((a,b)=>a-b) : quickValues).map((v) => (
                             <button
                               type="button"
                               key={v}
