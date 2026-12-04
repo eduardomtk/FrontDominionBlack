@@ -1,5 +1,6 @@
 import {useTenantReadV109} from "@/useTenantReadV109.js";
 import {tenantHistoryRows} from "@/tenantReadV109.mjs";
+import {tenantWithdrawCommand,withdrawalRequestKey} from "@/tenantWithdrawV1010.mjs";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,7 @@ import { useBalance } from "@/context/BalanceContext";
 import { useTradingAuth } from "@/context/TradingAuthContext";
 import { supabase as legacySupabase } from "@/services/supabaseClient";
 import { blockedLegacyClient } from "@/tenantServicesV81.mjs";
-import { tenantWithdrawalView, tenantKycRow } from "@/tenantWalletV87.mjs";
+import { tenantKycRow } from "@/tenantWalletV87.mjs";
 import pixLogo from "@/assets/Pix/logo_pix.png";
 import { formatCurrency, formatCurrencyValue, getCurrencySymbol, normalizeCurrency } from "@/utils/currency";
 
@@ -429,6 +430,7 @@ export default function WalletModal({
   const bonusRtRef = useRef(null);
 
   // ✅ Limites de saque (cash sacável vs bloqueado por bônus)
+  const tenantLimitsFlight = useRef(null);
   const [withdrawLimits, setWithdrawLimits] = useState(null);
   const [withdrawLimitsBusy, setWithdrawLimitsBusy] = useState(false);
   const [withdrawLimitsError, setWithdrawLimitsError] = useState("");
@@ -1153,10 +1155,21 @@ export default function WalletModal({
   // ==========================
   const fetchWithdrawLimits = async () => {
     if (tenantWallet) {
-      const limits = tenantWithdrawalView(tenantWallet.real, accountCurrency);
-      setWithdrawLimits(limits);
-      setWithdrawLimitsError(limits ? "" : "Não foi possível confirmar a carteira real.");
-      return limits;
+      if (tenantLimitsFlight.current) return tenantLimitsFlight.current;
+      const task = (async () => {
+        try {
+          const limits = await tenantWithdrawCommand(tenantWallet.financialScope,"limits");
+          setWithdrawLimits(limits);
+          setWithdrawLimitsError(limits.reason || "");
+          return limits;
+        } catch(e) {
+          setWithdrawLimits(null);
+          setWithdrawLimitsError(e.message || "Não foi possível consultar o saldo disponível.");
+          return null;
+        }
+      })();
+      tenantLimitsFlight.current = task;
+      try { return await task; } finally { if (tenantLimitsFlight.current === task) tenantLimitsFlight.current = null; }
     }
     setWithdrawLimitsBusy(true);
     setWithdrawLimitsError("");
@@ -1269,12 +1282,6 @@ export default function WalletModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, user?.id]);
 
-  useEffect(() => {
-    if (!isOpen || !tenantWallet) return;
-    const limits = tenantWithdrawalView(tenantWallet.real, accountCurrency);
-    setWithdrawLimits(limits);
-    setWithdrawLimitsError(limits ? "" : "Não foi possível confirmar a carteira real.");
-  }, [isOpen, tenantWallet?.real, accountCurrency]);
 
   // ✅ Realtime prático do "Disponível / Bloqueado / Rollover"
   // - wallets realtime atualiza balances.REAL, mas o "withdrawable_cash" vem de RPC derivado
@@ -1519,7 +1526,7 @@ const hasActiveBonusLock = useMemo(() => {
       return { type: "deposit", ts, date, method, amount: Math.abs(delta), currency: normalizeCurrency(r?.currency_snapshot || accountCurrency, accountCurrency), status: t("wallet:status.deposit.success"), statusKind: "success" };
     }
     if (kind === "ADMIN_DEBIT") {
-      return { type: "withdraw", ts, date, method, amount: Math.abs(delta), currency: normalizeCurrency(r?.currency_snapshot || accountCurrency, accountCurrency), status: t("wallet:status.withdraw.paid"), statusKind: "success" };
+      return { type: "withdraw", ts, date, method, amount: Math.abs(delta), currency: normalizeCurrency(r?.currency_snapshot || accountCurrency, accountCurrency), status: tenantWallet ? t("wallet:status.deposit.success") : t("wallet:status.withdraw.paid"), statusKind: "success" };
     }
     return null;
   };
@@ -1995,7 +2002,7 @@ try { window.focus(); window.print(); } catch (e) {}
 
   const openWithdrawCancelConfirm = useCallback((row) => {
     if (!row) return;
-    if (String(row?.rawStatus || "").toUpperCase().trim() !== "PENDING") return;
+    if (tenantWallet ? !row?.canCancel : String(row?.rawStatus || "").toUpperCase().trim() !== "PENDING") return;
     SoundManager.uiClick();
     setWithdrawCancelError("");
     setWithdrawCancelTarget({
@@ -2004,7 +2011,7 @@ try { window.focus(); window.print(); } catch (e) {}
       currency: row?.currency || accountCurrency,
       date: row?.date || "-",
     });
-  }, [accountCurrency]);
+  }, [accountCurrency, tenantWallet]);
 
   const closeWithdrawCancelConfirm = useCallback(() => {
     if (withdrawCancelBusy) return;
@@ -2014,7 +2021,6 @@ try { window.focus(); window.print(); } catch (e) {}
   }, [withdrawCancelBusy]);
 
   const confirmWithdrawCancel = useCallback(async () => {
-    if (tenantWallet) return;
     const withdrawId = String(withdrawCancelTarget?.id || "").trim();
     if (!withdrawId || withdrawCancelBusy) return;
 
@@ -2023,6 +2029,10 @@ try { window.focus(); window.print(); } catch (e) {}
     setWithdrawCancelError("");
 
     try {
+      if (tenantWallet) {
+        await tenantWithdrawCommand(tenantWallet.financialScope,"cancel",{id:withdrawId});
+        setWithdrawCancelTarget(null);void fetchWithdrawLimits();return;
+      }
       let actorId = user?.id || null;
       try {
         const { data } = await supabase.auth.getUser();
@@ -2055,7 +2065,7 @@ try { window.focus(); window.print(); } catch (e) {}
     } finally {
       setWithdrawCancelBusy(false);
     }
-  }, [withdrawCancelBusy, withdrawCancelTarget, user?.id, loadHistory, fetchWithdrawLimits, fetchActiveBonusUsage, t]);
+  }, [withdrawCancelBusy, withdrawCancelTarget, user?.id, loadHistory, fetchWithdrawLimits, fetchActiveBonusUsage, t, tenantWallet]);
 
   const goTab = (tKey) => {
     SoundManager.uiClick();
@@ -2138,7 +2148,6 @@ try { window.focus(); window.print(); } catch (e) {}
   // ✅ SOLICITAR SAQUE REAL (RPC)
   // ==========================
   const withdrawRequest = async () => {
-    if (tenantWallet) { setWithdrawError("Saques ainda não habilitados."); return; }
     SoundManager.uiClick();
     if (!canWithdrawSubmit) return;
     setWithdrawError("");
@@ -2152,6 +2161,14 @@ try { window.focus(); window.print(); } catch (e) {}
       if (!cpfPixKey) throw new Error(t("wallet:withdraw.invalid_pix_key"));
       if (withdrawNumber > withdrawableCash + 1e-6) {
         throw new Error(t("wallet:withdraw.insufficient_balance"));
+      }
+      if (tenantWallet) {
+        const key = withdrawalRequestKey(tenantWallet.financialScope,withdrawNumber);
+        try {
+          const out = await tenantWithdrawCommand(tenantWallet.financialScope,"request",{request_id:key.id,amount:withdrawNumber});
+          if (["rejected","cancelled","failed","refunded"].includes(out.status)) { key.clear(); throw new Error("Solicitação anterior encerrada. Confira o histórico."); }
+          key.clear();setWithdrawOk(true);setWithdrawValue("");setAcceptTerms(false);void fetchWithdrawLimits();return;
+        } catch(e) { if ([400,403,409].includes(e.status)) key.clear(); throw e; }
       }
       const requestId = `wd_${Date.now()}_${Math.random().toString(16).slice(2)}`;
       // ✅ preferir RPC nova (libera saque parcial do cash sacável)
@@ -2289,8 +2306,6 @@ try { window.focus(); window.print(); } catch (e) {}
             </button>
           </div>
           <div className={`${styles.body} ${bodyScrollOn ? styles.bodyScroll : ""}`}>
-            {tenantWallet && tab === "deposit" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>O meio de pagamento desta corretora ainda não está disponível para cobranças reais.</p>}
-            {tenantWallet && tab === "withdraw" && <p role="status" style={{padding:"10px 16px",color:"#b8c5d5"}}>A solicitação de saque desta corretora ainda não está conectada ao fluxo de aprovação.</p>}
             {tenantWallet?.walletStatus && <p role="status" style={{padding:"8px 16px"}}>Não foi possível atualizar o saldo. Exibindo o último valor confirmado.</p>}
             {tenantWallet && tab === "history" && historyKindKey === "ops" && accountType === "DEMO" && <p role="note" style={{padding:"8px 16px",color:"#b8c5d5"}}>Até 500 operações da conta demo no período selecionado.</p>}
             {/* DEPÓSITO */}
@@ -2453,14 +2468,14 @@ try { window.focus(); window.print(); } catch (e) {}
                       <div className={styles.receiveValue}>{moneyText(receiveTotal)}</div>
                       <button
                         type="button"
-                        className={`${styles.depositBtn} ${!canDeposit || depositBusy ? styles.disabled : ""}`}
+                        className={`${styles.depositBtn} ${tenantWallet || !canDeposit || depositBusy ? styles.disabled : ""}`}
                         onClick={() => {
                           if (!canDeposit || depositBusy) return;
                           return startDeposit();
                         }}
                         disabled={!!tenantWallet || !canDeposit || depositBusy}
                       >
-                        {depositBusy ? t("wallet:deposit.generating") : t("wallet:deposit.deposit")}
+                        {tenantWallet ? "Pix indisponível" : depositBusy ? t("wallet:deposit.generating") : t("wallet:deposit.deposit")}
                       </button>
                       <div className={styles.helpText}>{t("wallet:deposit.support_question")}</div>
                       <button type="button" className={styles.supportLink} onClick={openSupportPanel}>
@@ -2732,6 +2747,7 @@ try { window.focus(); window.print(); } catch (e) {}
                           />
                           <span>{t("wallet:withdraw.accept_terms")}</span>
                         </label>
+                        {tenantWallet && withdrawLimitsError && !withdrawError ? <div className={styles.withdrawWarn}>{withdrawLimitsError}</div> : null}
                         {withdrawError ? (
                           <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
                             <span style={{ color: "#ff6b6b" }}>{withdrawError}</span>
@@ -2744,9 +2760,9 @@ try { window.focus(); window.print(); } catch (e) {}
                         ) : null}
                         <button
                           type="button"
-                          className={`${styles.withdrawBtn} ${!canWithdrawSubmit ? styles.disabled : ""}`}
+                          className={`${styles.withdrawBtn} ${!canWithdrawSubmit || (tenantWallet && !withdrawLimits?.eligible) ? styles.disabled : ""}`}
                           onClick={withdrawRequest}
-                          disabled={!!tenantWallet || !canWithdrawSubmit}
+                          disabled={!canWithdrawSubmit || (tenantWallet && !withdrawLimits?.eligible)}
                         >
                           {withdrawBusy ? t("wallet:withdraw.requesting") : t("wallet:withdraw.request")}
                         </button>
@@ -2939,7 +2955,7 @@ try { window.focus(); window.print(); } catch (e) {}
                                   <span className={`${styles.statusChip} ${getStatusChipVariantClass(statusVisual, h?.statusKind)}`}>
                                     {statusVisual || "-"}
                                   </span>
-                                  {!tenantWallet && historyKindKey === "withdraw" && String(h?.rawStatus || "").toUpperCase() === "PENDING" && h?.id ? (
+                                  {historyKindKey === "withdraw" && (tenantWallet ? h?.canCancel : String(h?.rawStatus || "").toUpperCase() === "PENDING") && h?.id ? (
                                     <button
                                       type="button"
                                       className={styles.historyCancelBtn}
