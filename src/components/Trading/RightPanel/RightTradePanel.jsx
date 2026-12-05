@@ -621,7 +621,7 @@ const RightTradePanel = ({ onHoverAction }) => {
             disabled={buttonsDisabled}
             title={tradingLocked ? t("trade:maintenance_title") : ""}
           >
-            {submitting.CALL > 0 ? "Enviando..." : "Comprar ▲"}
+            Comprar ▲
           </button>
 
           <button
@@ -633,7 +633,7 @@ const RightTradePanel = ({ onHoverAction }) => {
             disabled={buttonsDisabled}
             title={tradingLocked ? t("trade:maintenance_title") : ""}
           >
-            {submitting.PUT > 0 ? "Enviando..." : "Vender ▼"}
+            Vender ▼
           </button>
 
           {maintenanceEnabled && tradingLocked ? (
@@ -750,7 +750,7 @@ const RightTradePanel = ({ onHoverAction }) => {
                 disabled={buttonsDisabled}
               >
                 <CallIcon />
-                <span>{submitting.CALL > 0 ? "Enviando..." : "Comprar"}</span>
+                <span>Comprar</span>
               </button>
 
               <button
@@ -762,7 +762,7 @@ const RightTradePanel = ({ onHoverAction }) => {
                 disabled={buttonsDisabled}
               >
                 <PutIcon />
-                <span>{submitting.PUT > 0 ? "Enviando..." : "Vender"}</span>
+                <span>Vender</span>
               </button>
             </div>
 
