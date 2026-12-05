@@ -30,11 +30,12 @@ export function validatePixGatewayStatus(v,scope){
 export function describePixGateway(v){
  if(!v)return 'Não foi possível confirmar as credenciais. Atualize a configuração.';
  switch(v.configuration_error){
- case 'PIX_CREDENTIALS_NOT_CONFIGURED':return 'Credenciais do Mercado Pago não configuradas nesta corretora. Contate o administrador. (PIX_CREDENTIALS_NOT_CONFIGURED)';
- case 'PIX_PRODUCTION_NOT_READY':return 'Gateway de produção indisponível. Verifique a configuração no Admin. (PIX_PRODUCTION_NOT_READY)';
- case 'PIX_PRODUCTION_NOT_INTEGRATED':return 'Credencial de produção configurada. A geração de Pix real ainda não está integrada. (PIX_PRODUCTION_NOT_INTEGRATED)';
- case 'PIX_TEST_NOT_READY':return 'Gateway de teste indisponível ou conta BRL sem e-mail verificado. (PIX_TEST_NOT_READY)';
- default:return 'Ambiente TESTE selecionado. Use somente conta compradora de teste. Nenhum saldo ou bônus real será creditado.';
+ case 'PIX_CREDENTIALS_NOT_CONFIGURED':return 'Nenhum gateway Mercado Pago de teste ou produção está configurado nesta corretora. Contate o administrador. (PIX_CREDENTIALS_NOT_CONFIGURED)';
+ case 'PIX_PRODUCTION_NOT_READY':return 'Gateway de produção configurado, porém indisponível ou não verificado. Verifique a configuração no Admin. (PIX_PRODUCTION_NOT_READY)';
+ case 'PIX_PRODUCTION_NOT_INTEGRATED':return 'Gateway de produção configurado e verificado, mas a geração de Pix real ainda não está integrada. Nenhuma cobrança foi criada. (PIX_PRODUCTION_NOT_INTEGRATED)';
+ case 'PIX_TEST_NOT_READY':return 'Produção não configurada. Gateway de teste indisponível ou conta BRL sem e-mail verificado. (PIX_TEST_NOT_READY)';
+ case null:return 'Produção não configurada. Ambiente TESTE selecionado. Use somente conta compradora de teste. Nenhum saldo ou bônus real será creditado.';
+ default:return 'Status do gateway desconhecido. Atualize a configuração.';
  }
 }
 export async function tenantPixCommand(scope,action,payload={},fetcher=fetch){
