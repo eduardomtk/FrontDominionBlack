@@ -677,8 +677,9 @@ export default function WalletModal({
   const pixExpired = pixProductionPayment && depositExpiresSec <= 0;
   const pixNotPayable = pixProductionPayment && !["created","pending"].includes(tenantPixResult?.status);
   const pixFinalResult = pixProductionPayment && productionTerminal(tenantPixResult);
+  const pixCheckoutEnded = pixProductionPayment && !pixFinalResult && (tenantPixResult?.status === "expired" || (["created","pending"].includes(tenantPixResult?.status) && pixSecondsRemaining(depositInfo?.expires_at)===0));
   const pixHidden = pixExpired || pixNotPayable;
-  const pixModeReady = !!tenantWallet && pixProductionReady && validProductionAmount(depositNumber) && !!depositLimits && (accountCurrency === "BRL" ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) && !hasPromo;
+  const pixModeReady = !!tenantWallet && pixProductionReady && validProductionAmount(depositNumber) && !!depositLimits && (accountCurrency === "BRL" ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) && (!hasPromo || (currentPixStatus?.bonus_enabled===true && promoApplied && promoMeta?.redemption_enabled===true && promoMeta.deposit_amount===depositNumber));
   const canDeposit = tenantWallet ? pixModeReady : (accountCurrency === "BRL" ? (depositLimits ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) : depositNumber >= minDepositAmount);
   pixView.current = {scope:pixScope,session:pixSession,isOpen,tab,depositId:depositInfo?.depositId};
   const refreshTenantPixStatus = useCallback(async()=>{
@@ -699,7 +700,10 @@ export default function WalletModal({
     void refreshTenantPixStatus();
     try {
       const previous=previousProductionRequest(pixScope);
-      if(previous && previous.currency===pixScope.currency)setDepositValue(String(previous.amount));
+      if(previous && previous.currency===pixScope.currency){
+        setDepositValue(String(previous.amount));
+        if(previous.bonusOffer){setHasPromo(true);setPromoCode(previous.bonusOffer.code);setPromoApplied(true);setPromoMeta(previous.bonusOffer);}
+      }
     } catch(e){setDepositError(e?.message||"Não foi possível recuperar a solicitação anterior.");}
     return ()=>{pixStatusFlight.current=null;};
   },[pixScope,pixSession,isOpen,tab,refreshTenantPixStatus]);
@@ -710,7 +714,7 @@ export default function WalletModal({
   // ==========================
   const appliedBonusAmount = useMemo(() => {
     if (!promoApplied || !promoMeta) return 0;
-    if (tenantWallet) return promoMeta.previewOnly && promoMeta.deposit_amount === depositNumber ? promoMeta.bonus_amount : 0;
+    if (tenantWallet) return promoMeta.redemption_enabled===true && promoMeta.deposit_amount===depositNumber ? Number(promoMeta.bonus_amount)||0 : 0;
     const pct = Number(promoMeta?.bonus_percent) || 0;
     if (pct <= 0) return 0;
     return (depositNumber * pct) / 100;
@@ -724,7 +728,7 @@ export default function WalletModal({
   useEffect(() => {
     if (!promoApplied || !promoMeta) return;
     if (tenantWallet && promoMeta.deposit_amount !== depositNumber) {
-      setPromoApplied(false); setPromoMeta(null); setPromoError("Valor alterado. Consulte o código novamente."); return;
+      setPromoApplied(false); setPromoMeta(null); setPromoError("Valor alterado. Aplique o código novamente."); return;
     }
     const minDep = Number(promoMeta?.min_deposit) || 0;
     if (minDep > 0 && depositNumber > 0 && depositNumber < minDep) {
@@ -876,9 +880,11 @@ export default function WalletModal({
         setTenantPixStatus({scope,session,value:freshStatus});
         setTenantPixStatusError("");
         if(!productionReady(freshStatus))throw Error(freshStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "Confirme seu e-mail para depositar." : "Pix temporariamente indisponível. Tente novamente.");
-        const key=productionRequestKey(scope,depositNumber);
-        const out=await productionPixCommand(scope,"create",{request_id:key.id,amount:depositNumber});
-        if(productionTerminal(out))key.clear();
+        const selectedOffer=hasPromo?promoMeta:null;
+        if(hasPromo&&(!promoApplied||selectedOffer?.redemption_enabled!==true||selectedOffer.deposit_amount!==depositNumber||freshStatus.bonus_enabled!==true))throw Error("Confira o código promocional e o valor do depósito.");
+        const key=productionRequestKey(scope,depositNumber,undefined,undefined,selectedOffer);
+        const out=await productionPixCommand(scope,"create",{request_id:key.id,amount:depositNumber,...(selectedOffer?{bonus:selectedOffer}:{})});
+        if(productionTerminal(out)||out.status==="expired")key.clear();
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit")return;
         setTenantPixResult(out);
         setDepositInfo({depositId:out.deposit_id,provider_payment_id:out.payment_id,payload:out.qr?.payload||null,encodedImage:out.qr?.encodedImage||null,quote:{pixAmountBrl:out.pix_amount_brl},environment:"production",request_id:out.request_id,expires_at:out.expires_at});
@@ -1019,7 +1025,11 @@ export default function WalletModal({
     }
     clearDepositTimer();
     if (depositInfo?.environment === "production") {
-      const tick = () => setDepositExpiresSec(pixSecondsRemaining(depositInfo.expires_at));
+      const tick = () => {
+        const seconds=pixSecondsRemaining(depositInfo.expires_at);
+        setDepositExpiresSec(seconds);
+        if(seconds===0){clearDepositTimer();setDepositStep(3);}
+      };
       tick();
       depositTimerRef.current = setInterval(tick, 1000);
       return () => clearDepositTimer();
@@ -1306,7 +1316,7 @@ export default function WalletModal({
       const task={scope,session,id};pixPollFlight.current=task;
       try{
         const out=await productionPixCommand(scope,"reconcile",{deposit_id:id});
-        if(productionTerminal(out))clearProductionRequest(scope,out.request_id);
+        if(productionTerminal(out)||out.status==="expired")clearProductionRequest(scope,out.request_id);
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit"||pixView.current?.depositId!==id)return null;
         setTenantPixResult(out);setDepositError("");
         if(productionTerminal(out)){clearDepositTimer();clearDepositPoll();setDepositStep(3);if(out.credited)void Promise.allSettled([fetchWithdrawLimits(),fetchActiveBonusUsage(user.id)]);}
@@ -2260,6 +2270,20 @@ try { window.focus(); window.print(); } catch (e) {}
     }
   };
 
+  const cancelTenantBonus = async () => {
+    const scope=tenantWallet?.financialScope,grant=bonusUsage?.id;
+    if(!scope||!grant||bonusUsageBusy)return;
+    if(!window.confirm("Cancelar o bônus? O saldo promocional restante será removido. Seu saldo próprio será preservado."))return;
+    setBonusUsageBusy(true);setBonusUsageError("");
+    try{
+      await tenantBonusCommand(scope,"cancel",{grant_id:grant});
+      if(tenantPromoInputRef.current?.scope!==scope)return;
+      setBonusUsage(null);setPromoApplied(false);setPromoMeta(null);setHasPromo(false);setPromoCode("");
+      await Promise.allSettled([fetchActiveBonusUsage(user.id),fetchWithdrawLimits()]);
+    }catch(e){if(tenantPromoInputRef.current?.scope===scope)setBonusUsageError(e?.message||"Não foi possível cancelar o bônus.");}
+    finally{if(tenantPromoInputRef.current?.scope===scope)setBonusUsageBusy(false);}
+  };
+
   const openBonusTerms = () => {
     SoundManager.uiClick();
     setBonusTermsOpen(true);
@@ -2563,7 +2587,7 @@ try { window.focus(); window.print(); } catch (e) {}
                               >
                                 {promoBusy ? t("wallet:common.applying") : t("wallet:common.apply")}
                               </button>
-                              {promoApplied && <div className={styles.promoOk}>{tenantWallet ? "Código válido · consulta" : t("wallet:common.code_applied")}</div>}
+                              {promoApplied && <div className={styles.promoOk}>{t("wallet:common.code_applied")}</div>}
                             </div>
                             {promoError ? (
                               <div style={{ marginTop: 8, fontSize: 12, opacity: 0.95, color: "#ff6b6b" }}>
@@ -2580,12 +2604,13 @@ try { window.focus(); window.print(); } catch (e) {}
                             {/* ✅ Termos e Condições (após aplicar cupom) */}
                             {tenantWallet && promoApplied && promoMeta && promoTermsModel && (
                               <div className={styles.bonusTcBox} role="note">
-                                <div className={styles.bonusTcTitle}>Condições cadastradas nesta corretora</div>
+                                <div className={styles.bonusTcTitle}>{t("wallet:bonus_tc.title", { defaultValue: "Termos e Condições:" })}</div>
                                 <div className={styles.bonusTcBody}>
-                                  <div className={styles.bonusTcItem}>Bônus estimado: {moneyText(promoMeta.bonus_amount)} ({promoTermsModel.pct}%).</div>
-                                  <div className={styles.bonusTcItem}>Depósito mínimo: {moneyText(promoTermsModel.minDep)}{promoTermsModel.maxDep===null ? " · sem máximo cadastrado" : ` · máximo ${moneyText(promoTermsModel.maxDep)}`}.</div>
-                                  <div className={styles.bonusTcItem}>Rollover: {promoTermsModel.rolloverX}x do bônus · meta {moneyText(promoTermsModel.target)}.</div>
-                                  <div className={styles.bonusTcItem}>Apenas consulta de elegibilidade. Nenhum valor reservado ou creditado. Ativação por depósito real ainda indisponível.</div>
+                                  <div className={styles.bonusTcItem}>1 - {t("wallet:bonus_tc.line1_prefix", { defaultValue: "O depósito mínimo para ativar o cupom é" })} {moneyText(promoTermsModel.minDep)}{promoTermsModel.maxDep === null ? "" : <> {t("wallet:bonus_tc.line1_mid", { defaultValue: "e o máximo permitido é" })} {moneyText(promoTermsModel.maxDep)}</>}.</div>
+                                  <div className={styles.bonusTcItem}>2 - O bônus adiciona {promoTermsModel.pct}% ({moneyText(promoMeta.bonus_amount)}) ao saldo promocional da sua conta real.</div>
+                                  <div className={styles.bonusTcItem}>3 - O valor depositado com este cupom e o saldo promocional ficam vinculados ao rollover de {promoTermsModel.rolloverX}x o valor do bônus. Meta: {moneyText(promoTermsModel.target)}.</div>
+                                  <div className={styles.bonusTcItem}>4 - Você pode cancelar o bônus após o encerramento das operações vinculadas, perdendo apenas o saldo promocional restante. O saldo próprio é preservado.</div>
+                                  <div className={styles.bonusTcItem}>5 - Ao clicar em Depositar, você aceita estas condições. A validade do cupom é verificada na criação da solicitação.</div>
                                 </div>
                               </div>
                             )}
@@ -2740,9 +2765,9 @@ try { window.focus(); window.print(); } catch (e) {}
                           </svg>
                         </div>
                         <div className={styles.processingText}>
-                          <div className={styles.processingTitle}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "Depósito creditado" : "Pagamento encerrado") : t("wallet:deposit.processing_title")}</div>
-                          <div className={styles.processingP}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "Seu depósito foi confirmado." : "O pagamento não foi concluído.") : t("wallet:deposit.processing_p1")}</div>
-                          <div className={styles.processingP}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "O valor já foi adicionado à sua carteira." : "Se você realizou o pagamento, fale com o suporte antes de tentar novamente.") : t("wallet:deposit.processing_p2")}</div>
+                          <div className={styles.processingTitle}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "Depósito creditado" : "Pagamento encerrado") : pixCheckoutEnded ? "Prazo de pagamento encerrado" : t("wallet:deposit.processing_title")}</div>
+                          <div className={styles.processingP}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "Seu depósito foi confirmado." : "O pagamento não foi concluído.") : pixCheckoutEnded ? "Se você já pagou, aguarde a confirmação." : t("wallet:deposit.processing_p1")}</div>
+                          <div className={styles.processingP}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "O valor já foi adicionado à sua carteira." : "Se você realizou o pagamento, fale com o suporte antes de tentar novamente.") : pixCheckoutEnded ? "A confirmação poderá ocorrer mesmo após o prazo da solicitação." : t("wallet:deposit.processing_p2")}</div>
                         </div>
                       </div>
                       <button
@@ -2831,10 +2856,11 @@ try { window.focus(); window.print(); } catch (e) {}
                               </>
                             ) : (
                               <div className={`${styles.withdrawPixHint} ${styles.withdrawPixHintExtra}`} style={{ marginTop: 8 }}>
-                                Bônus ativo detectado. Carregando meta (rollover)… Se continuar assim, o backend não está retornando rollover_target/rollover_progress.
+                                Carregando informações do bônus…
                               </div>
                             )}
 
+                            {tenantWallet && bonusUsage?.id && <button type="button" className={styles.bonusLink} disabled={bonusUsageBusy} onClick={cancelTenantBonus}>Cancelar bônus</button>}
                             {bonusUsageError ? (
                               <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
                                 <span style={{ color: "#ff6b6b" }}>{bonusUsageError}</span>
@@ -3206,15 +3232,16 @@ try { window.focus(); window.print(); } catch (e) {}
 
                   <div className={styles.bonusTermsSectionTitle}>{t("wallet:bonus_terms.volume_title", { defaultValue: "Volume de negociação" })}</div>
                   <div className={styles.bonusTermsText}>
-                    {t("wallet:bonus_terms.volume_text", {
+                    {tenantWallet ? "O valor depositado com cupom e o saldo promocional ficam vinculados à meta de movimentação. Operações vencedoras contam o investimento e o lucro; operações perdedoras contam o investimento. Reembolsos não contam para a meta." : t("wallet:bonus_terms.volume_text", {
                       defaultValue:
                         "As retiradas do valor depositado com uso de bônus ficam disponíveis sem restrição após o trader atingir a movimentação necessária mínima de acordo com o bônus utilizado.",
                     })}
                   </div>
 
+                  {tenantWallet && bonusUsage?.id && <div className={styles.bonusTermsText}><button type="button" className={styles.bonusLink} disabled={bonusUsageBusy} onClick={cancelTenantBonus}>Cancelar bônus ativo</button>{bonusUsageError&&<div role="alert">{bonusUsageError}</div>}</div>}
                   <div className={styles.bonusTermsSectionTitle}>{t("wallet:bonus_terms.limits_title", { defaultValue: "Limites e cancelamento" })}</div>
                   <div className={styles.bonusTermsText}>
-                    {t("wallet:bonus_terms.limits_text", {
+                    {tenantWallet ? "Os cupons podem ter limites por usuário, moeda e período. Você pode cancelar o bônus após o encerramento das operações vinculadas. O saldo promocional restante será removido e seu saldo próprio será preservado." : t("wallet:bonus_terms.limits_text", {
                       defaultValue:
                         "Os cupons podem ser limitados por ativação e uso. Caso o valor da conta real fique abaixo do valor utilizado com bônus, automaticamente o cupom será cancelado.",
                     })}
