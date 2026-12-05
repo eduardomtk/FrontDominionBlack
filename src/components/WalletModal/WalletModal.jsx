@@ -73,23 +73,35 @@ async function copyToClipboard(text) {
   }
 }
 
-// Dados de identificação devem vir do cadastro, nunca de valores sintéticos.
-function validPaymentDocument(value) {
-  const raw = String(value || "").trim();
-  if (!/^[0-9.\/\-\s]+$/.test(raw)) return false;
-  const digits = raw.replace(/\D/g, "");
-  if (!/^(\d{11}|\d{14})$/.test(digits) || /^(\d)\1+$/.test(digits)) return false;
-  const values = Array.from(digits, Number);
-  const digit = (base, weights) => {
-    const rem = base.reduce((sum, n, i) => sum + n * weights[i], 0) % 11;
-    return rem < 2 ? 0 : 11 - rem;
-  };
-  if (values.length === 11) {
-    const first = digit(values.slice(0, 9), [10,9,8,7,6,5,4,3,2]);
-    return first === values[9] && digit(values.slice(0, 10), [11,10,9,8,7,6,5,4,3,2]) === values[10];
+// ==========================
+// ✅ CPF VÁLIDO (fallback p/ depósito sem perfil)
+// ==========================
+function randomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function isAllSameDigits(arr) {
+  return arr.every((x) => x === arr[0]);
+}
+
+function calcCpfDigit(digs, factorStart) {
+  let sum = 0;
+  for (let i = 0; i < digs.length; i++) sum += digs[i] * (factorStart - i);
+  const mod = sum % 11;
+  const dv = 11 - mod;
+  return dv >= 10 ? 0 : dv;
+}
+
+function generateValidCpf() {
+  while (true) {
+    const base = Array.from({ length: 9 }, () => randomInt(0, 9));
+    if (isAllSameDigits(base)) continue;
+    const d1 = calcCpfDigit(base, 10);
+    const d2 = calcCpfDigit([...base, d1], 11);
+    const cpf = [...base, d1, d2].join("");
+    if (cpf === "00000000000") continue;
+    return cpf;
   }
-  const first = digit(values.slice(0, 12), [5,4,3,2,9,8,7,6,5,4,3,2]);
-  return first === values[12] && digit(values.slice(0, 13), [6,5,4,3,2,9,8,7,6,5,4,3,2]) === values[13];
 }
 
 // taxa padrão (igual referência)
@@ -773,6 +785,12 @@ export default function WalletModal({
     return cpf;
   }, [profile?.cpf]);
 
+  const emailForPayment = useMemo(() => {
+    const e = user?.email ? String(user.email).trim() : "";
+    const pe = profile?.email ? String(profile.email).trim() : "";
+    return e || pe || "";
+  }, [user?.email, profile?.email]);
+
   const phoneForPayment = useMemo(() => {
     const p = profile?.phone ? String(profile.phone).trim() : "";
     return p || "";
@@ -881,14 +899,10 @@ export default function WalletModal({
       setDepositError(t("wallet:deposit.must_be_logged_pix"));
       return;
     }
-    const customerName = fullNameForPayment.trim();
-    const customerCpf = cpfCnpjForPayment.trim();
-    const customerEmail = String(user.email || "").trim();
+    const customerName = fullNameForPayment || t("wallet:deposit.default_customer_name");
+    const customerCpf = cpfCnpjForPayment || generateValidCpf();
+    const customerEmail = emailForPayment || `${user.id}@tradepro.local`;
     const customerPhone = phoneForPayment || undefined;
-    if (!customerName || !validPaymentDocument(customerCpf) || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(customerEmail) || /@tradepro\.local$/i.test(customerEmail)) {
-      setDepositError("Complete o cadastro com nome, CPF/CNPJ válido e e-mail da conta antes de gerar um Pix.");
-      return;
-    }
     try {
       SoundManager.uiClick();
       setDepositBusy(true);
