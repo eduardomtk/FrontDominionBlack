@@ -351,11 +351,12 @@ export default function ProfileModal({
   const [idFiles, setIdFiles] = useState([]);
   const idFileInputRef = useRef(null);
   const uploadTimerRef = useRef(null);
-  const [tenantKycEnabled,setTenantKycEnabled]=useState(false);
+  const [tenantKycEnabled,setTenantKycEnabled]=useState(()=>tenantProfile?.kycSnapshot?.enabled===true);
   const [kycState, setKycState] = useState("idle");
   const [kycMsg, setKycMsg] = useState("");
-  const [kycInfo, setKycInfo] = useState(null);
-  const [kycInfoState, setKycInfoState] = useState("idle");
+  const [kycInfo, setKycInfo] = useState(()=>tenantProfile?.kycSnapshot?.row||null);
+  const [kycInfoState, setKycInfoState] = useState(()=>tenantProfile&&!tenantProfile.kycSnapshot?"loading":"idle");
+  const [tenantKycKnown,setTenantKycKnown]=useState(()=>Boolean(tenantProfile?.kycSnapshot));
   const kycPollRef = useRef(null);
   // ✅ mantém último kycInfo "bom" por usuário (SWR)
   const kycLastGoodRef = useRef({ uid: null, row: null });
@@ -368,7 +369,7 @@ export default function ProfileModal({
 
   // ✅ ao abrir, hidrata kyc do cache local instantaneamente
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || tenantProfile) return;
     const uid = effectiveUser?.id || null;
     if (!uid) return;
     if (kycLastGoodRef.current.uid !== uid) {
@@ -383,7 +384,7 @@ export default function ProfileModal({
         }
       } catch {}
     }
-  }, [isOpen, effectiveUser?.id]);
+  }, [isOpen, effectiveUser?.id, Boolean(tenantProfile)]);
 
   // ✅ Detecta trade e, principalmente, se o host do recorte existe
   const [tenantHost,setTenantHost]=useState(null);
@@ -542,8 +543,8 @@ export default function ProfileModal({
     if (!uid) return null;
     if (tenantKycCommand) {
       setKycInfoState("loading");
-      try { const v=await tenantKycCommand('status');setTenantKycEnabled(v.enabled===true);setKycInfo(v.row||null);setKycInfoState('idle');return v.row||null; }
-      catch {setTenantKycEnabled(false);setKycInfoState('error');return null;}
+      try { const v=await tenantKycCommand('status');setTenantKycEnabled(v.enabled===true);setKycInfo(v.row||null);setTenantKycKnown(true);setKycInfoState('idle');return v.row||null; }
+      catch {setKycInfoState('error');return null;}
     }
     setKycInfoState("loading");
     try {
@@ -1325,6 +1326,8 @@ export default function ProfileModal({
   const showIdentitySkeleton = Boolean(
     kycInfoState === "loading" && !kycInfo && lastGoodSameUser && stepsLastGoodRef.current.identity
   );
+  const tenantVerificationLoading=Boolean(tenantProfile&&((!tenantProfile.profileSnapshotReady&&!tenantProfile.profileError)||(!tenantKycKnown&&kycInfoState!=="error")));
+  const tenantVerificationUnavailable=Boolean(tenantProfile&&((!tenantProfile.profileSnapshotReady&&tenantProfile.profileError)||(!tenantKycKnown&&kycInfoState==="error")));
   const dataButtonText = showDataSkeleton
     ? null
     : hasFilledPersonalData
@@ -1377,7 +1380,7 @@ export default function ProfileModal({
       : t("profile:verification.steps.identity_sub");
 
   const identityActionDisabled = Boolean(
-    identityVerified || kycStatus === "pending" || kycInfoState === "loading"
+    identityVerified || kycStatus === "pending" || kycInfoState === "loading" || (!!tenantProfile && kycInfoState === "error")
   );
 
   return createPortal(
@@ -1463,9 +1466,13 @@ export default function ProfileModal({
                 <div className={styles.profileCard}>
                   <div className={styles.profileTitleRow}>
                     <div className={styles.profileTitle}>{t("profile:verification.title")}</div>
-                    <div className={styles.profileHint}>{t("profile:verification.remaining", { count: remainingCount })}</div>
+                    <div className={styles.profileHint}>{!tenantVerificationLoading&&!tenantVerificationUnavailable?t("profile:verification.remaining", { count: remainingCount }):null}</div>
                   </div>
-                  <div className={styles.profileSteps}>
+                  {tenantVerificationLoading ? (
+                    <div className={styles.profileSteps} role="status" aria-live="polite" aria-busy="true" style={{minHeight:150,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><span className={styles.spinnerSmall} aria-hidden="true" />{t("common:loading", {defaultValue:"Carregando..."})}</div>
+                  ) : tenantVerificationUnavailable ? (
+                    <div className={styles.profileSteps} role="alert" style={{minHeight:150}}><div className={styles.profileMuted}>Não foi possível consultar as etapas de verificação.</div><button type="button" className={styles.btnGreenSmall} onClick={()=>{void refreshProfile?.();void fetchLatestKyc(effectiveUser?.id);}}>Tentar novamente</button></div>
+                  ) : <div className={styles.profileSteps}>
                     <div className={styles.profileStep}>
                       <div className={styles.profileStepLeft}>
                         <span className={`${styles.profileMarker} ${emailConfirmed ? styles.profileMarkerDone : ""}`}>
@@ -1533,7 +1540,8 @@ export default function ProfileModal({
                         {tenantProfile && !tenantKycEnabled ? "Indisponível" : (identityButtonText ?? <span className={styles.skelLineBtn} />)}
                       </button>
                     </div>
-                  </div>
+                  </div>}
+                  {tenantProfile&&tenantKycKnown&&kycInfoState==="error"&&<div role="status" className={styles.profileMuted}>Não foi possível atualizar a verificação. <button type="button" className={styles.btnGreenSmall} onClick={()=>void fetchLatestKyc(effectiveUser?.id)}>Tentar novamente</button></div>}
                   <div className={styles.profileDivider} />
                   <div className={styles.profileTitle}>{t("profile:security.title")}</div>
                   <div className={styles.profileMuted}>{t("profile:security.recommendation")}</div>

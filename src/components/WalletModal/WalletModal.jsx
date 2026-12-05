@@ -330,6 +330,8 @@ export default function WalletModal({
   const depositLimitTenant = tenantWallet ? tenantWallet.financialScope?.tenantId : ORIGINAL_TENANT;
   const [depositLimitsState, setDepositLimitsState] = useState(null);
   const [depositLimitsError, setDepositLimitsError] = useState("");
+  const [tenantDepositLimitsReady,setTenantDepositLimitsReady]=useState(false);
+  const [depositLimitsAttempt,setDepositLimitsAttempt]=useState(0);
   const depositLimits = depositLimitsState?.domain === depositLimitDomain && depositLimitsState?.tenant_id === depositLimitTenant ? depositLimitsState : null;
   const minPixBrl = depositLimits?.min_pix_brl ?? MIN_DEPOSIT_BRL;
   const maxPixBrl = depositLimits?.max_pix_brl ?? null;
@@ -342,12 +344,13 @@ export default function WalletModal({
     if (!isOpen || tab !== "deposit" || !depositLimitDomain || !depositLimitTenant) return;
     const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 12000);
     let active = true; setDepositLimitsState(null); setDepositLimitsError("");
+    if(tenantWallet)setTenantDepositLimitsReady(false);
     fetchDepositLimits({domain:depositLimitDomain,tenantId:depositLimitTenant,url:import.meta.env.VITE_SUPABASE_URL,anon:import.meta.env.VITE_SUPABASE_ANON_KEY,signal:ctrl.signal})
       .then(v=>{if(active)setDepositLimitsState(v);})
       .catch(()=>{if(active)setDepositLimitsError("Não foi possível consultar os limites atuais. O servidor aplica a configuração da corretora.");})
-      .finally(()=>clearTimeout(timer));
+      .finally(()=>{clearTimeout(timer);if(active&&tenantWallet)setTenantDepositLimitsReady(true);});
     return ()=>{active=false;clearTimeout(timer);ctrl.abort();};
-  }, [isOpen,tab,depositLimitDomain,depositLimitTenant]);
+  }, [isOpen,tab,depositLimitDomain,depositLimitTenant,Boolean(tenantWallet),depositLimitsAttempt]);
   
   // ✅ (mantido) vars usadas só fora do trading-host, se você quiser recorte "manual"
   const [overlayVars, setOverlayVars] = useState({
@@ -421,7 +424,7 @@ export default function WalletModal({
   const depositRtRef = useRef(null);
   const [tenantPixStatus, setTenantPixStatus] = useState(null);
   const [tenantPixStatusError, setTenantPixStatusError] = useState("");
-  const [tenantPixStatusBusy, setTenantPixStatusBusy] = useState(false);
+  const [tenantPixStatusBusy, setTenantPixStatusBusy] = useState(Boolean(tenantWallet));
   const [tenantPixResult, setTenantPixResult] = useState(null);
   const pixStatusFlight = useRef(null);
   const pixCreateFlight = useRef(null);
@@ -471,7 +474,7 @@ export default function WalletModal({
   const withdrawHydrateSeqRef = useRef(0);
   
   // Histórico (AGORA REAL)
-  const [historyKind, setHistoryKind] = useState("deposit");
+  const [historyKind, setHistoryKind] = useState(tenantWallet && initialTab === "history" ? initialHistoryKind : "deposit");
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyDropRef = useRef(null);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -586,7 +589,8 @@ export default function WalletModal({
     setTenantPixResult(null);
     setTenantPixStatus(null);
     setTenantPixStatusError("");
-    setTenantPixStatusBusy(false);
+    setTenantPixStatusBusy(Boolean(tenantWallet));
+    if(tenantWallet)setTenantDepositLimitsReady(false);
     pixStatusFlight.current = null;
     setCopiedPix(false);
     // ✅ reseta countdown
@@ -673,6 +677,8 @@ export default function WalletModal({
   const pixSession = pixScope?.readSession?.();
   const currentPixStatus = tenantPixStatus && pixScope && tenantPixStatus.scope === pixScope && tenantPixStatus.session === pixSession ? tenantPixStatus.value : null;
   const pixProductionReady = !tenantPixStatusBusy && !tenantPixStatusError && productionReady(currentPixStatus);
+  const tenantDepositHydrating=Boolean(tenantWallet && (!tenantDepositLimitsReady || tenantPixStatusBusy || (!currentPixStatus&&!tenantPixStatusError)));
+  const tenantDepositUnavailable=Boolean(tenantWallet && !tenantDepositHydrating && (!depositLimits||!pixProductionReady));
   const pixProductionPayment = depositInfo?.environment === "production";
   const pixExpired = pixProductionPayment && depositExpiresSec <= 0;
   const pixNotPayable = pixProductionPayment && !["created","pending"].includes(tenantPixResult?.status);
@@ -2235,6 +2241,7 @@ try { window.focus(); window.print(); } catch (e) {}
     if (tKey === "withdraw") {
       setWithdrawHydrating(true);
     }
+    if(tenantWallet&&tKey==="deposit"&&tab!=="deposit"){setTenantDepositLimitsReady(false);setTenantPixStatusBusy(true);}
     setTab(tKey);
     setHistoryOpen(false);
     if (tKey === "deposit") setDepositStep(1);
@@ -2510,7 +2517,12 @@ try { window.focus(); window.print(); } catch (e) {}
                   </div>
                 </div>
                 {/* STEP 1 (NÃO MEXE) */}
-                {depositStep === 1 && (
+                {depositStep === 1 && tenantDepositHydrating && (
+                  <div className={styles.withdrawGate} role="status" aria-live="polite" aria-busy="true">
+                    <div className={styles.withdrawMsg}>{t("wallet:common.loading")}</div>
+                  </div>
+                )}
+                {depositStep === 1 && !tenantDepositHydrating && (
                   <div className={styles.depositGrid}>
                     <div className={styles.leftPane}>
                       <>
@@ -2518,7 +2530,7 @@ try { window.focus(); window.print(); } catch (e) {}
                           <img src={pixLogo} alt="" className={styles.methodPixLogo} draggable={false} aria-hidden />
                           <div className={styles.methodInfo}>
                             <div className={styles.methodSub}>
-                              <div>{depositLimits ? `Pix mínimo: ${moneyText(minPixBrl,"BRL")} · máximo: ${maxPixBrl===null?"não definido":moneyText(maxPixBrl,"BRL")}` : `Pix mínimo inicial: ${moneyText(MIN_DEPOSIT_BRL,"BRL")}`}</div>
+                              <div>{depositLimits ? `Pix mínimo: ${moneyText(minPixBrl,"BRL")} · máximo: ${maxPixBrl===null?"não definido":moneyText(maxPixBrl,"BRL")}` : tenantWallet ? "Limites indisponíveis. Tente novamente." : `Pix mínimo inicial: ${moneyText(MIN_DEPOSIT_BRL,"BRL")}`}</div>
                               {accountCurrency!=="BRL" && <div>Limites em BRL verificados após a conversão pelo servidor.</div>}
                               <div>{t("wallet:deposit.processing_time")}</div>
                             </div>
@@ -2534,9 +2546,9 @@ try { window.focus(); window.print(); } catch (e) {}
                           <div className={styles.valuePrefix}>{accountCurrencySymbol}</div>
                           <input className={styles.valueInput} value={depositValue} onChange={(e) => setDepositValue(e.target.value)} inputMode="decimal" />
                         </div>
-                        {depositLimitsError && <div role="status" style={{fontSize:12,color:"#f4c77b"}}>{depositLimitsError}</div>}
+                        {depositLimitsError && <div role="status" style={{fontSize:12,color:"#f4c77b"}}>{depositLimitsError}{tenantWallet&&<> <button type="button" className={styles.supportLink} onClick={()=>{setTenantDepositLimitsReady(false);setDepositLimitsAttempt(n=>n+1);}}>Tentar novamente</button></>}</div>}
                         {accountCurrency==="BRL" && maxPixBrl!==null && depositNumber>maxPixBrl && <div role="alert" style={{color:"#ff6b6b",fontSize:12}}>Depósito máximo: {moneyText(maxPixBrl,"BRL")}.</div>}
-                        {depositNumber > 0 && depositNumber < minDepositAmount ? (
+                        {(!tenantWallet||(!tenantDepositUnavailable&&!!depositLimits)) && depositNumber > 0 && depositNumber < minDepositAmount ? (
                           <div style={{ marginTop: 8, fontSize: 12, opacity: 0.95, color: "#ff6b6b", fontWeight: 800 }}>
                             Depósito mínimo da conta: {moneyText(minDepositAmount)} • Pix equivalente: {moneyText(minPixBrl, "BRL")}.
                           </div>
@@ -3105,7 +3117,7 @@ try { window.focus(); window.print(); } catch (e) {}
                   </div>
                 ) : null}
                 <div className={styles.table}>
-                  {visibleHistoryLoading ? <div className={styles.historyLoadingOverlay}>{t("wallet:history.loading")}</div> : null}
+                  {visibleHistoryLoading && (!tenantWallet||!tenantStatement.data) ? <div className={styles.historyLoadingOverlay}>{t("wallet:history.loading")}</div> : null}
                   <div className={styles.thead}>
                     <div>{t("wallet:table.date")}</div>
                     <div>{historyKindKey === "ops" ? t("wallet:table.order") : t("wallet:table.method")}</div>
