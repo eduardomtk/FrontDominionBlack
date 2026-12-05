@@ -2,7 +2,7 @@
 export const ORIGINAL_DOMAIN = 'dominionblack.com';
 export const ORIGINAL_TENANT = '8d7c8ce3-5363-4ea3-8581-834ba143d402';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-export function validMoney(n){return typeof n==='number'&&Number.isFinite(n)&&n>=1&&n<=999999999999.99&&Math.abs(n*100-Math.round(n*100))<0.0001;}
+export function validMoney(n){return typeof n==='number'&&Number.isFinite(n)&&n>=0.01&&n<=999999999999.99&&Math.abs(n*100-Math.round(n*100))<0.0001;}
 export function parseLimits(v,domain,tenantId){
  if(!v||v.domain!==domain||!UUID.test(v.tenant_id||'')||(tenantId&&v.tenant_id!==tenantId)||v.currency!=='BRL'||!validMoney(v.min_pix_brl)||!(v.max_pix_brl===null||(validMoney(v.max_pix_brl)&&v.max_pix_brl>=v.min_pix_brl)))throw Error('Limites da corretora indisponíveis.');
  return {domain:v.domain,tenant_id:v.tenant_id,currency:'BRL',min_pix_brl:v.min_pix_brl,max_pix_brl:v.max_pix_brl};
