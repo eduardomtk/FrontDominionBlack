@@ -676,6 +676,7 @@ export default function WalletModal({
   const pixProductionPayment = depositInfo?.environment === "production";
   const pixExpired = pixProductionPayment && depositExpiresSec <= 0;
   const pixNotPayable = pixProductionPayment && !["created","pending"].includes(tenantPixResult?.status);
+  const pixFinalResult = pixProductionPayment && productionTerminal(tenantPixResult);
   const pixHidden = pixExpired || pixNotPayable;
   const pixModeReady = !!tenantWallet && pixProductionReady && validProductionAmount(depositNumber) && !!depositLimits && (accountCurrency === "BRL" ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) && !hasPromo;
   const canDeposit = tenantWallet ? pixModeReady : (accountCurrency === "BRL" ? (depositLimits ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) : depositNumber >= minDepositAmount);
@@ -882,7 +883,8 @@ export default function WalletModal({
         setTenantPixResult(out);
         setDepositInfo({depositId:out.deposit_id,provider_payment_id:out.payment_id,payload:out.qr?.payload||null,encodedImage:out.qr?.encodedImage||null,quote:{pixAmountBrl:out.pix_amount_brl},environment:"production",request_id:out.request_id,expires_at:out.expires_at});
         setDepositExpiresSec(pixSecondsRemaining(out.expires_at));
-        setDepositStep(productionTerminal(out)?3:2);
+        // A confirmed or non-payable charge belongs to the processing screen, not the QR screen.
+        setDepositStep(productionTerminal(out)||!["created","pending"].includes(out.status)?3:2);
       }catch(e){if(pixView.current?.scope===scope&&pixView.current?.session===session&&pixView.current?.isOpen)setDepositError(e?.message||"Não foi possível criar o Pix.");}
       finally{if(pixCreateFlight.current===task){pixCreateFlight.current=null;if(pixView.current?.scope===scope&&pixView.current?.session===session)setDepositBusy(false);}}
       return;
@@ -1055,7 +1057,7 @@ export default function WalletModal({
       clearDepositPoll();
       return;
     }
-    if (tenantWallet ? depositStep !== 2 : ![2, 3].includes(depositStep)) {
+    if (![2, 3].includes(depositStep) || (tenantWallet && pixFinalResult)) {
       clearDepositPoll();
       return;
     }
@@ -1074,7 +1076,7 @@ export default function WalletModal({
 
     return () => clearDepositPoll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, tab, depositStep, depositInfo?.depositId, user?.id]);
+  }, [isOpen, tab, depositStep, depositInfo?.depositId, user?.id, pixFinalResult]);
 
   const copyPix = async () => {
     const payload = depositInfo?.payload ? String(depositInfo.payload) : "";
@@ -1297,7 +1299,10 @@ export default function WalletModal({
     if (tenantWallet) {
       const id=String(depositId||depositInfo?.depositId||"").trim();
       const scope=pixScope, session=scope?.readSession();
-      if(!scope||!id||pixPollFlight.current)return null;
+      if(!scope||!id||pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit"||pixView.current?.depositId!==id)return null;
+      // Explicit confirmation hides the QR immediately, even if a poll is already running.
+      if(moveToProcessing){clearDepositTimer();setDepositError("");setDepositStep(3);}
+      if(pixPollFlight.current)return null;
       const task={scope,session,id};pixPollFlight.current=task;
       try{
         const out=await productionPixCommand(scope,"reconcile",{deposit_id:id});
@@ -1305,7 +1310,10 @@ export default function WalletModal({
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit"||pixView.current?.depositId!==id)return null;
         setTenantPixResult(out);setDepositError("");
         if(productionTerminal(out)){clearDepositTimer();clearDepositPoll();setDepositStep(3);if(out.credited)void Promise.allSettled([fetchWithdrawLimits(),fetchActiveBonusUsage(user.id)]);}
-        else setDepositInfo(old=>old?.depositId===id?{...old,payload:out.qr?.payload||old.payload,encodedImage:out.qr?.encodedImage||old.encodedImage}:old);
+        else if(!["created","pending"].includes(out.status)){
+          // Provider approval is not yet a ledger credit. Continue polling on step 3.
+          clearDepositTimer();setDepositStep(3);
+        }else setDepositInfo(old=>old?.depositId===id?{...old,payload:out.qr?.payload||old.payload,encodedImage:out.qr?.encodedImage||old.encodedImage}:old);
         return out;
       }catch(e){if(pixView.current?.scope===scope&&pixView.current?.session===session&&pixView.current?.depositId===id&&moveToProcessing)setDepositError(e?.message||"Falha ao consultar o pagamento.");return null;}
       finally{if(pixPollFlight.current===task)pixPollFlight.current=null;}
@@ -2724,13 +2732,17 @@ try { window.focus(); window.print(); } catch (e) {}
                         <div className={styles.processingIcon} aria-hidden>
                           <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
                             <circle cx="32" cy="32" r="22" stroke="rgba(255,255,255,0.78)" strokeWidth="5" />
-                            <path d="M32 18v14l10 6" stroke="rgba(255,255,255,0.82)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                            {pixFinalResult && tenantPixResult?.credited ? (
+                              <path d="M20 32l8 8 16-17" stroke="rgba(255,255,255,0.82)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                            ) : (
+                              <path d="M32 18v14l10 6" stroke="rgba(255,255,255,0.82)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                            )}
                           </svg>
                         </div>
                         <div className={styles.processingText}>
-                          <div className={styles.processingTitle}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "Depósito creditado" : "Pagamento encerrado") : t("wallet:deposit.processing_title")}</div>
-                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "Seu depósito foi confirmado." : "O pagamento não foi concluído.") : t("wallet:deposit.processing_p1")}</div>
-                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "O valor já foi adicionado à sua carteira." : "Se você realizou o pagamento, fale com o suporte antes de tentar novamente.") : t("wallet:deposit.processing_p2")}</div>
+                          <div className={styles.processingTitle}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "Depósito creditado" : "Pagamento encerrado") : t("wallet:deposit.processing_title")}</div>
+                          <div className={styles.processingP}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "Seu depósito foi confirmado." : "O pagamento não foi concluído.") : t("wallet:deposit.processing_p1")}</div>
+                          <div className={styles.processingP}>{pixFinalResult && tenantPixResult ? (tenantPixResult.credited ? "O valor já foi adicionado à sua carteira." : "Se você realizou o pagamento, fale com o suporte antes de tentar novamente.") : t("wallet:deposit.processing_p2")}</div>
                         </div>
                       </div>
                       <button
