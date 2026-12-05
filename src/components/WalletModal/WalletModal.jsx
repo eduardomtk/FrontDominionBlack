@@ -2,7 +2,7 @@ import {ORIGINAL_DOMAIN, ORIGINAL_TENANT, fetchDepositLimits, withinPixLimits} f
 import {tenantBonusCommand} from "@/tenantBonusV111.mjs";
 import {pixSecondsRemaining} from "@/tenantPixPresentationV115.mjs";
 import {productionPixCommand, productionReady, productionRequestKey, clearProductionRequest, previousProductionRequest, productionTerminal, validProductionAmount} from "@/tenantPixProduction.mjs";
-import {useTenantReadV109} from "@/useTenantReadV109.js";
+import {useTenantReadV109,notifyTenantFinancialChanged} from "@/useTenantReadV109.js";
 import {tenantHistoryRows} from "@/tenantReadV109.mjs";
 import {tenantWithdrawCommand,withdrawalRequestKey} from "@/tenantWithdrawV1010.mjs";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -887,6 +887,7 @@ export default function WalletModal({
         if(productionTerminal(out)||out.status==="expired")key.clear();
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit")return;
         setTenantPixResult(out);
+        if(out.credited===true)notifyTenantFinancialChanged(scope);
         setDepositInfo({depositId:out.deposit_id,provider_payment_id:out.payment_id,payload:out.qr?.payload||null,encodedImage:out.qr?.encodedImage||null,quote:{pixAmountBrl:out.pix_amount_brl},environment:"production",request_id:out.request_id,expires_at:out.expires_at});
         setDepositExpiresSec(pixSecondsRemaining(out.expires_at));
         // A confirmed or non-payable charge belongs to the processing screen, not the QR screen.
@@ -1083,8 +1084,13 @@ export default function WalletModal({
     }, tenantWallet ? 12000 : 4000);
 
     void syncPendingDepositStatus(depositId);
-
-    return () => clearDepositPoll();
+    // White Labels: reconcile immediately when returning to the checkout.
+    const onVisible=()=>{if(!document.hidden)void syncPendingDepositStatus(depositId);};
+    if(tenantWallet){window.addEventListener("focus",onVisible);document.addEventListener("visibilitychange",onVisible);}
+    return () => {
+      clearDepositPoll();
+      if(tenantWallet){window.removeEventListener("focus",onVisible);document.removeEventListener("visibilitychange",onVisible);}
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, tab, depositStep, depositInfo?.depositId, user?.id, pixFinalResult]);
 
@@ -1319,7 +1325,7 @@ export default function WalletModal({
         if(productionTerminal(out)||out.status==="expired")clearProductionRequest(scope,out.request_id);
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit"||pixView.current?.depositId!==id)return null;
         setTenantPixResult(out);setDepositError("");
-        if(productionTerminal(out)){clearDepositTimer();clearDepositPoll();setDepositStep(3);if(out.credited)void Promise.allSettled([fetchWithdrawLimits(),fetchActiveBonusUsage(user.id)]);}
+        if(productionTerminal(out)){clearDepositTimer();clearDepositPoll();setDepositStep(3);if(out.credited){notifyTenantFinancialChanged(scope);void Promise.allSettled([fetchWithdrawLimits(),fetchActiveBonusUsage(user.id)]);}}
         else if(!["created","pending"].includes(out.status)){
           // Provider approval is not yet a ledger credit. Continue polling on step 3.
           clearDepositTimer();setDepositStep(3);

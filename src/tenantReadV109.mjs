@@ -22,10 +22,12 @@ export async function readTenantFinancial(scope,{view='wallet',account='REAL',fr
  const timeout=AbortSignal.timeout(40000);
  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'customer',tenant_id:scope.tenantId,domain:scope.domain,session:token,view,account,from,to}),credentials:'omit',cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout});
  if(!r.ok)throw Error(r.status===401?'Sessão inválida. Entre novamente.':'Consulta financeira indisponível.');
- return validateTenantRead(await r.json(),scope,view,account);
+ const data=await r.json();
+ if(scope.readSession()!==token)throw Error('Sessão alterada.');
+ return validateTenantRead(data,scope,view,account);
 }
 export function toTenantTrade(row){return {id:row.id,symbol:row.symbol,asset:row.symbol,timeframe:row.timeframe,expirationLabel:row.expiration_label,direction:row.direction,amount:Number(row.amount),payout:Number(row.payout_rate),openPrice:Number(row.open_price),closePrice:row.close_price===null?null:Number(row.close_price),expirationTime:Date.parse(row.expires_at),expiresAt:Date.parse(row.expires_at),openedAt:Date.parse(row.opened_at),timestamp:Date.parse(row.closed_at),closedAt:Date.parse(row.closed_at),account:row.account_type,status:'CLOSED',result:row.result==='TIE'||row.result==='DRAW'?'REFUND':row.result,profit:Number(row.profit)};}
 export function tenantHistoryRows(data,mappers){
  const {deposit,withdraw,op,adjust}=mappers;
- return [...data.deposits.map(r=>{const row=deposit(r);return r.status==='approved'&&!r.credited?{...row,status:'Aguardando crédito',statusKind:'pending'}:row;}),...data.withdrawals.map(r=>{const row=withdraw(r);return ['requested','reserved','approved','processing','review'].includes(r.status)?{...row,status:'Em análise',statusKind:'pending',canCancel:['reserved','review'].includes(r.status)}:row;}),...data.trades.map(r=>{const row=op(r);return r.result==='REFUND'?{...row,status:'Reembolsada'}:row;}),...data.adjustments.map(r=>{const row=adjust(r);return {...row,method:'Ajuste de saldo'};})];
+ return [...data.deposits.map(r=>{const row=deposit(r.status==='created'?{...r,status:'pending'}:r);return r.status==='approved'&&!r.credited?{...row,status:'Aguardando crédito',statusKind:'pending'}:row;}),...data.withdrawals.map(r=>{const row=withdraw(r);return ['requested','reserved','approved','processing','review'].includes(r.status)?{...row,status:'Em análise',statusKind:'pending',canCancel:['reserved','review'].includes(r.status)}:row;}),...data.trades.map(r=>{const row=op(r);return r.result==='REFUND'?{...row,status:'Reembolsada'}:row;}),...data.adjustments.map(r=>{const row=adjust(r);return {...row,method:'Ajuste de saldo'};})];
 }
