@@ -134,14 +134,14 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
  const openTrade=useCallback(t=>{
    if(maintenance.tradingLocked){setError(maintenance.enabled?maintenance.message:'Não foi possível confirmar o estado de manutenção. Aguarde e tente novamente.');return;}
    if(!market.getOpenState(t.symbol).isOpen){setError('Mercado fechado.');return;}
-   if(accountType==='REAL'){setError('');void realTrade.open(t);return;}
+   if(accountType==='REAL'){setError('');return realTrade.open(t);}
    if(stateRef.current.revision<0){setError('Carregue a carteira antes de operar.');return;}
    const store=useMarketStore.getState();const now=Number(store.getServerNowMs?.()||Date.now());
    // The original panel's timeframe field is the expiration interval; find the subscribed chart feed.
    const chartTf=t.quoteTimeframe;
    const q=chartTf?quoteFor(store,t.symbol,chartTf):null;
    if(!freshQuote(q,now)){setError('Cotação atual indisponível. Aguarde a atualização do gráfico.');return;}
-   void run('open',{id:crypto.randomUUID(),symbol:t.symbol,timeframe:chartTf,expiration_label:t.expirationLabel,direction:t.direction,amount:t.amount,price:q.price,expires_ms:t.expirationTime});
+   return run('open',{id:crypto.randomUUID(),symbol:t.symbol,timeframe:chartTf,expiration_label:t.expirationLabel,direction:t.direction,amount:t.amount,price:q.price,expires_ms:t.expirationTime});
  },[run,accountType,market,maintenance.tradingLocked,maintenance.enabled,maintenance.message,realTrade.open]);
  const resetDemo=useCallback(()=>run('reset'),[run]);
  const auth=useMemo(()=>({tenantDemo:true,user:{id:account.id,email:account.email},profile:{...details?.details,currency:account.currency,country_code:account.country_code,email:account.email,email_verified:account.email_verified,updated_at:details?.updated_at},loading:false,sessionReady:true,profileReady:!profileLoading,profileLoading,isAuthenticated:true,avatarUrl:details?.avatar||null,upsertProfile,refreshProfile,signOut:async()=>{await logout();return {error:null};}}),[account,logout,details,profileLoading,upsertProfile,refreshProfile]);

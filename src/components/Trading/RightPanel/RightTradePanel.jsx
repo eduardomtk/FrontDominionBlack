@@ -317,6 +317,7 @@ const RightTradePanel = ({ onHoverAction }) => {
   const { tradingLocked, enabled: maintenanceEnabled, message: maintenanceMessage } = useMaintenance();
 
   const clickLockRef = useRef(false);
+  const [submitting, setSubmitting] = useState({ CALL: 0, PUT: 0 });
 
   const pairData = useMarketStore((state) => {
     const key = symbol && tf ? `${symbol}|${tf}` : "";
@@ -465,7 +466,7 @@ const RightTradePanel = ({ onHoverAction }) => {
     const minLeadMs = MIN_LEAD_SECONDS * 1000;
     const expirationTime = calcAlignedExpiryMs(nowMs, tfMs, minLeadMs);
 
-    openTrade({
+    const order = {
       direction,
       amount: amtFinite,
       payout,
@@ -478,7 +479,15 @@ const RightTradePanel = ({ onHoverAction }) => {
       status: "OPEN",
       symbol,
       id: `trade_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-    });
+    };
+    setSubmitting(prev => ({ ...prev, [direction]: prev[direction] + 1 }));
+    const done = () => setSubmitting(prev => ({ ...prev, [direction]: Math.max(0, prev[direction] - 1) }));
+    try {
+      Promise.resolve(openTrade(order)).then(done, done);
+    } catch (error) {
+      done();
+      console.warn("[TRADE] Solicitação não concluída", error);
+    }
   }
 
   const buttonsDisabled =
@@ -608,10 +617,11 @@ const RightTradePanel = ({ onHoverAction }) => {
             onMouseEnter={() => onHoverAction?.("CALL")}
             onMouseLeave={() => onHoverAction?.(null)}
             onClick={() => handleTrade("CALL")}
+            aria-busy={submitting.CALL > 0}
             disabled={buttonsDisabled}
             title={tradingLocked ? t("trade:maintenance_title") : ""}
           >
-            Comprar ▲
+            {submitting.CALL > 0 ? "Enviando..." : "Comprar ▲"}
           </button>
 
           <button
@@ -619,10 +629,11 @@ const RightTradePanel = ({ onHoverAction }) => {
             onMouseEnter={() => onHoverAction?.("PUT")}
             onMouseLeave={() => onHoverAction?.(null)}
             onClick={() => handleTrade("PUT")}
+            aria-busy={submitting.PUT > 0}
             disabled={buttonsDisabled}
             title={tradingLocked ? t("trade:maintenance_title") : ""}
           >
-            Vender ▼
+            {submitting.PUT > 0 ? "Enviando..." : "Vender ▼"}
           </button>
 
           {maintenanceEnabled && tradingLocked ? (
@@ -735,10 +746,11 @@ const RightTradePanel = ({ onHoverAction }) => {
                 onMouseEnter={() => onHoverAction?.("CALL")}
                 onMouseLeave={() => onHoverAction?.(null)}
                 onClick={() => handleTrade("CALL")}
+            aria-busy={submitting.CALL > 0}
                 disabled={buttonsDisabled}
               >
                 <CallIcon />
-                <span>Comprar</span>
+                <span>{submitting.CALL > 0 ? "Enviando..." : "Comprar"}</span>
               </button>
 
               <button
@@ -746,10 +758,11 @@ const RightTradePanel = ({ onHoverAction }) => {
                 onMouseEnter={() => onHoverAction?.("PUT")}
                 onMouseLeave={() => onHoverAction?.(null)}
                 onClick={() => handleTrade("PUT")}
+            aria-busy={submitting.PUT > 0}
                 disabled={buttonsDisabled}
               >
                 <PutIcon />
-                <span>Vender</span>
+                <span>{submitting.PUT > 0 ? "Enviando..." : "Vender"}</span>
               </button>
             </div>
 

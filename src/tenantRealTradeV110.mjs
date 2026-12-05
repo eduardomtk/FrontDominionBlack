@@ -14,7 +14,7 @@ export function validateRealState(v,scope){
  const ids=[...v.active,...v.history].map(t=>t.id);if(new Set(ids).size!==ids.length)throw Error('Operações duplicadas na resposta.');
  return {...v,balance:Number(v.balance),cash:Number(v.cash),bonus:Number(v.bonus),server_ms:Number(v.server_ms)};
 }
-export async function realTradeCommand(scope,action,payload={},fetcher=fetch){
+export async function realTradeCommand(scope,action,payload={},fetcher=fetch,readSignal){
  if(!uuid(scope?.tenantId)||!uuid(scope?.userId)||!['state','open'].includes(action))throw Error('Escopo de negociação inválido.');
  const session=scope.readSession();if(typeof session!=='string'||!/^[a-f0-9]{64}$/.test(session))throw Error('Sessão encerrada. Entre novamente.');
  const body={tenant_id:scope.tenantId,domain:scope.domain,session,action,payload:{}};
@@ -23,7 +23,7 @@ export async function realTradeCommand(scope,action,payload={},fetcher=fetch){
   if(!uuid(request_id)||typeof symbol!=='string'||!/^[A-Z0-9]{3,15}$/.test(symbol)||!labels.includes(expiration_label)||!['CALL','PUT'].includes(direction)||typeof amount!=='number'||!cents(amount)||amount<5||amount>5000)throw Error('Ordem inválida.');
   body.payload={request_id,symbol,expiration_label,direction,amount};
  }
- const r=await fetcher(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(60000)});
+ const r=await fetcher(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',cache:'no-store',signal:action==='state'&&readSignal?AbortSignal.any([readSignal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)});
  const v=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(typeof v?.error==='string'?v.error:'Serviço de negociação indisponível.'),{status:r.status});
  if(scope.readSession()!==session)throw Error('Resposta fora da sessão autenticada.');
  return validateRealState(v,scope);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createChart, CrosshairMode } from "lightweight-charts";
 import { useCandleEngine } from "@/context/CandleContext";
 import { useChartView } from "@/context/ChartViewContext";
@@ -2484,7 +2484,7 @@ export default function MainChart({
     applyBootVisualSeed("pair_key_effect");
   }, [currentPairKey, type, pairCandlesCount, pairHasLive]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mgr = tradeLinesRef.current;
     if (!mgr) return;
     try {
