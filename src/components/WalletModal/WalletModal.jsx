@@ -2864,7 +2864,6 @@ try { window.focus(); window.print(); } catch (e) {}
                               </div>
                             )}
 
-                            {tenantWallet && bonusUsage?.id && <button type="button" className={styles.bonusLink} disabled={bonusUsageBusy} onClick={cancelTenantBonus}>Cancelar bônus</button>}
                             {bonusUsageError ? (
                               <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
                                 <span style={{ color: "#ff6b6b" }}>{bonusUsageError}</span>
@@ -3249,7 +3248,7 @@ try { window.focus(); window.print(); } catch (e) {}
                     })}
                   </div>
 
-                  {tenantWallet && bonusUsage?.id && <div className={styles.bonusTermsText}><button type="button" className={styles.bonusLink} disabled={bonusUsageBusy} onClick={cancelTenantBonus}>Cancelar bônus ativo</button>{bonusUsageError&&<div role="alert">{bonusUsageError}</div>}</div>}
+                  {tenantWallet && bonusUsage?.id && bonusUsageError && <div className={styles.bonusTermsText}><div role="alert">{bonusUsageError}</div></div>}
                   <div className={styles.bonusTermsSectionTitle}>{t("wallet:bonus_terms.limits_title", { defaultValue: "Limites e cancelamento" })}</div>
                   <div className={styles.bonusTermsText}>
                     {tenantWallet ? "Os cupons podem ter limites por usuário, moeda e período. Você pode cancelar o bônus quando não houver operações vinculadas em aberto. O cancelamento remove integralmente o saldo promocional ainda existente e preserva o saldo próprio, inclusive o depósito." : t("wallet:bonus_terms.limits_text", {
