@@ -1539,8 +1539,12 @@ const hasActiveBonusLock = useMemo(() => {
   }, [withdrawLimits?.bonus, bonusUsage?.bonus_amount]);
 
 
+  const tenantWithdrawalUnavailable = Boolean(tenantWallet && (!withdrawLimits?.eligible || withdrawableCash <= 0));
+  const withdrawFormBlocked = tenantWallet ? tenantWithdrawalUnavailable : hasActiveBonusLock;
+
   const canWithdrawSubmit = Boolean(
     canUseWithdrawScreen &&
+      !tenantWithdrawalUnavailable &&
       withdrawNumber >= minWithdrawAmount &&
       totalDebit <= withdrawableCash + 1e-6 &&
       acceptTerms &&
@@ -2273,7 +2277,7 @@ try { window.focus(); window.print(); } catch (e) {}
   const cancelTenantBonus = async () => {
     const scope=tenantWallet?.financialScope,grant=bonusUsage?.id;
     if(!scope||!grant||bonusUsageBusy)return;
-    if(!window.confirm("Cancelar o bônus? O saldo promocional restante será removido. Seu saldo próprio será preservado."))return;
+    if(!window.confirm("Cancelar o bônus? Todo o saldo promocional ainda existente será removido. Seu saldo próprio, inclusive o valor depositado, será preservado."))return;
     setBonusUsageBusy(true);setBonusUsageError("");
     try{
       await tenantBonusCommand(scope,"cancel",{grant_id:grant});
@@ -2609,7 +2613,7 @@ try { window.focus(); window.print(); } catch (e) {}
                                   <div className={styles.bonusTcItem}>1 - {t("wallet:bonus_tc.line1_prefix", { defaultValue: "O depósito mínimo para ativar o cupom é" })} {moneyText(promoTermsModel.minDep)}{promoTermsModel.maxDep === null ? "" : <> {t("wallet:bonus_tc.line1_mid", { defaultValue: "e o máximo permitido é" })} {moneyText(promoTermsModel.maxDep)}</>}.</div>
                                   <div className={styles.bonusTcItem}>2 - O bônus adiciona {promoTermsModel.pct}% ({moneyText(promoMeta.bonus_amount)}) ao saldo promocional da sua conta real.</div>
                                   <div className={styles.bonusTcItem}>3 - O valor depositado com este cupom e o saldo promocional ficam vinculados ao rollover de {promoTermsModel.rolloverX}x o valor do bônus. Meta: {moneyText(promoTermsModel.target)}.</div>
-                                  <div className={styles.bonusTcItem}>4 - Você pode cancelar o bônus após o encerramento das operações vinculadas, perdendo apenas o saldo promocional restante. O saldo próprio é preservado.</div>
+                                  <div className={styles.bonusTcItem}>4 - Você pode cancelar o bônus quando não houver operações vinculadas em aberto. O cancelamento remove integralmente o saldo promocional ainda existente. O saldo próprio, inclusive o depósito, é preservado.</div>
                                   <div className={styles.bonusTcItem}>5 - Ao clicar em Depositar, você aceita estas condições. A validade do cupom é verificada na criação da solicitação.</div>
                                 </div>
                               </div>
@@ -2841,7 +2845,7 @@ try { window.focus(); window.print(); } catch (e) {}
                                 <div className={`${styles.withdrawPixHint} ${styles.withdrawPixHintExtra}`} style={{ marginTop: 10 }}>
                                   {rolloverCompleted + 0.0001 < rolloverRequired ? (
                                     <>
-                                      Bloqueado até bater a meta do bônus.
+                                      {tenantWallet ? "Rollover pendente." : "Bloqueado até bater a meta do bônus."}
                                       <br />
                                       Progresso: <b>{Math.round(rolloverProgressPct * 100)}%</b>
                                     </>
@@ -2870,10 +2874,17 @@ try { window.focus(); window.print(); } catch (e) {}
                         ) : null}
                         <div className={styles.withdrawCard}>
                           <div className={styles.withdrawCardLabel}>{t("wallet:withdraw.available")}</div>
-                          <div className={styles.withdrawCardValue}>{moneyText(withdrawableCash)}</div>
+                          <div className={styles.withdrawCardValue} style={tenantWithdrawalUnavailable ? { color: "#8b929b", opacity: 0.8 } : undefined}>
+                            {moneyText(withdrawableCash)}
+                          </div>
+                          {tenantWallet && lockedCash > 0 && (
+                            <div className={`${styles.withdrawPixHint} ${styles.withdrawPixHintExtra}`} style={{ marginTop: 8 }}>
+                              Vinculado ao rollover: {moneyText(lockedCash)}.
+                            </div>
+                          )}
                         </div>
 
-                        {lockedCash > 0 ? (
+                        {!tenantWallet && lockedCash > 0 ? (
                           <div className={styles.withdrawCard}>
                             <div className={styles.withdrawCardLabel}>Bloqueado:</div>
                             <div className={styles.withdrawCardValue}>{moneyText(lockedCash)}</div>
@@ -2898,7 +2909,7 @@ try { window.focus(); window.print(); } catch (e) {}
                           <img src={pixLogo} alt="" className={styles.withdrawPixLogo} draggable={false} />
                           <div className={styles.withdrawPixHint}>{t("wallet:withdraw.pix_hint")}</div>
                         </div>
-                        {hasActiveBonusLock && withdrawableCash <= 0.0001 ? (
+                        {hasActiveBonusLock && (tenantWallet ? tenantWithdrawalUnavailable && lockedCash > 0 : withdrawableCash <= 0.0001) ? (
                           <div style={{ marginBottom: 12, fontSize: 12, opacity: 0.95 }}>
                             <span style={{ color: "#ff6b6b" }}>
                               {t("wallet:withdraw.blocked_bonus_rollover")}
@@ -2919,13 +2930,13 @@ try { window.focus(); window.print(); } catch (e) {}
                               }}
                               inputMode="decimal"
                               placeholder={t("wallet:common.zero_amount_placeholder")}
-                              disabled={hasActiveBonusLock}
+                              disabled={withdrawFormBlocked}
                             />
                           </div>
                           {withdrawNumber > 0 && withdrawNumber < minWithdrawAmount ? (
                             <div className={styles.withdrawWarn}>Saque mínimo: {moneyText(minWithdrawAmount)}.</div>
                           ) : null}
-                          {withdrawNumber > 0 && totalDebit > available ? <div className={styles.withdrawWarn}>{t("wallet:withdraw.above_available")}</div> : null}
+                          {withdrawNumber > 0 && totalDebit > (tenantWallet ? withdrawableCash : available) ? <div className={styles.withdrawWarn}>{t("wallet:withdraw.above_available")}</div> : null}
                         </div>
                         <div className={styles.withdrawField}>
                           <div className={styles.withdrawFieldLabel}>{t("wallet:withdraw.name")}</div>
@@ -2945,11 +2956,11 @@ try { window.focus(); window.print(); } catch (e) {}
                               if (withdrawError) setWithdrawError("");
                               if (withdrawOk) setWithdrawOk(false);
                             }}
-                            disabled={hasActiveBonusLock}
+                            disabled={withdrawFormBlocked}
                           />
                           <span>{t("wallet:withdraw.accept_terms")}</span>
                         </label>
-                        {tenantWallet && withdrawLimitsError && !withdrawError ? <div className={styles.withdrawWarn}>{withdrawLimitsError}</div> : null}
+                        {tenantWallet && withdrawLimitsError && !withdrawError && !(withdrawLimits?.eligible && lockedCash > 0 && withdrawableCash > 0) ? <div className={styles.withdrawWarn}>{withdrawLimitsError}</div> : null}
                         {withdrawError ? (
                           <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
                             <span style={{ color: "#ff6b6b" }}>{withdrawError}</span>
@@ -2969,7 +2980,7 @@ try { window.focus(); window.print(); } catch (e) {}
                           {withdrawBusy ? t("wallet:withdraw.requesting") : t("wallet:withdraw.request")}
                         </button>
                         <div className={styles.withdrawMeta}>
-                          {t("wallet:withdraw.meta_fee")}: <b>{moneyText(feeValue)}</b> • {t("wallet:withdraw.meta_receive")}: <b>{moneyText(netReceive)}</b> • {t("wallet:withdraw.meta_debit")}: <b>{moneyText(totalDebit)}</b>
+                          {tenantWallet ? "Taxa" : t("wallet:withdraw.meta_fee")}: <b>{moneyText(feeValue)}</b> • {tenantWallet ? "Você recebe" : t("wallet:withdraw.meta_receive")}: <b>{moneyText(netReceive)}</b> • {tenantWallet ? "Débito" : t("wallet:withdraw.meta_debit")}: <b>{moneyText(totalDebit)}</b>
                         </div>
                       </div>
                     </div>
@@ -3241,7 +3252,7 @@ try { window.focus(); window.print(); } catch (e) {}
                   {tenantWallet && bonusUsage?.id && <div className={styles.bonusTermsText}><button type="button" className={styles.bonusLink} disabled={bonusUsageBusy} onClick={cancelTenantBonus}>Cancelar bônus ativo</button>{bonusUsageError&&<div role="alert">{bonusUsageError}</div>}</div>}
                   <div className={styles.bonusTermsSectionTitle}>{t("wallet:bonus_terms.limits_title", { defaultValue: "Limites e cancelamento" })}</div>
                   <div className={styles.bonusTermsText}>
-                    {tenantWallet ? "Os cupons podem ter limites por usuário, moeda e período. Você pode cancelar o bônus após o encerramento das operações vinculadas. O saldo promocional restante será removido e seu saldo próprio será preservado." : t("wallet:bonus_terms.limits_text", {
+                    {tenantWallet ? "Os cupons podem ter limites por usuário, moeda e período. Você pode cancelar o bônus quando não houver operações vinculadas em aberto. O cancelamento remove integralmente o saldo promocional ainda existente e preserva o saldo próprio, inclusive o depósito." : t("wallet:bonus_terms.limits_text", {
                       defaultValue:
                         "Os cupons podem ser limitados por ativação e uso. Caso o valor da conta real fique abaixo do valor utilizado com bônus, automaticamente o cupom será cancelado.",
                     })}
