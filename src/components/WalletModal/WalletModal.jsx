@@ -1,7 +1,7 @@
 import {ORIGINAL_DOMAIN, ORIGINAL_TENANT, fetchDepositLimits, withinPixLimits} from "@/depositLimitsV113.mjs";
 import {tenantBonusCommand} from "@/tenantBonusV111.mjs";
-import {pixSecondsRemaining, pixPresentation} from "@/tenantPixPresentationV115.mjs";
-import {describePixGateway, tenantPixCommand, pixTestRequestKey, clearPixTestRequest, previousPixTestRequest, pixTestTerminal, validTestAmount} from "@/tenantPixV114.mjs";
+import {pixSecondsRemaining} from "@/tenantPixPresentationV115.mjs";
+import {describeProductionGateway, productionPixCommand, productionReady, productionRequestKey, clearProductionRequest, previousProductionRequest, productionTerminal, validProductionAmount} from "@/tenantPixProduction.mjs";
 import {useTenantReadV109} from "@/useTenantReadV109.js";
 import {tenantHistoryRows} from "@/tenantReadV109.mjs";
 import {tenantWithdrawCommand,withdrawalRequestKey} from "@/tenantWithdrawV1010.mjs";
@@ -422,7 +422,6 @@ export default function WalletModal({
   const [tenantPixStatus, setTenantPixStatus] = useState(null);
   const [tenantPixStatusError, setTenantPixStatusError] = useState("");
   const [tenantPixStatusBusy, setTenantPixStatusBusy] = useState(false);
-  const [testPayerEmail, setTestPayerEmail] = useState("");
   const [tenantPixResult, setTenantPixResult] = useState(null);
   const pixStatusFlight = useRef(null);
   const pixCreateFlight = useRef(null);
@@ -585,7 +584,6 @@ export default function WalletModal({
     setDepositError("");
     setDepositInfo(null);
     setTenantPixResult(null);
-    setTestPayerEmail("");
     setTenantPixStatus(null);
     setTenantPixStatusError("");
     setTenantPixStatusBusy(false);
@@ -674,10 +672,12 @@ export default function WalletModal({
   const pixScope = tenantWallet?.financialScope;
   const pixSession = pixScope?.readSession?.();
   const currentPixStatus = tenantPixStatus && pixScope && tenantPixStatus.scope === pixScope && tenantPixStatus.session === pixSession ? tenantPixStatus.value : null;
-  const pixTestReady = !tenantPixStatusBusy && !tenantPixStatusError && currentPixStatus?.selected_environment === "test" && currentPixStatus?.test_ready === true && currentPixStatus?.configuration_error === null;
-  const pixPresentationMode = pixPresentation(currentPixStatus, depositInfo);
-  const pixTestExpired = pixPresentationMode.isTestPayment && depositExpiresSec <= 0;
-  const pixModeReady = !!tenantWallet && pixTestReady && validTestAmount(depositNumber) && !!depositLimits && withinPixLimits(depositNumber,depositLimits) && !hasPromo && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(testPayerEmail.trim());
+  const pixProductionReady = !tenantPixStatusBusy && !tenantPixStatusError && productionReady(currentPixStatus);
+  const pixProductionPayment = depositInfo?.environment === "production";
+  const pixExpired = pixProductionPayment && depositExpiresSec <= 0;
+  const pixNotPayable = pixProductionPayment && !["created","pending"].includes(tenantPixResult?.status);
+  const pixHidden = pixExpired || pixNotPayable;
+  const pixModeReady = !!tenantWallet && pixProductionReady && validProductionAmount(depositNumber) && !!depositLimits && (accountCurrency === "BRL" ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) && !hasPromo;
   const canDeposit = tenantWallet ? pixModeReady : (accountCurrency === "BRL" ? (depositLimits ? withinPixLimits(depositNumber,depositLimits) : depositNumber >= minDepositAmount) : depositNumber >= minDepositAmount);
   pixView.current = {scope:pixScope,session:pixSession,isOpen,tab,depositId:depositInfo?.depositId};
   const refreshTenantPixStatus = useCallback(async()=>{
@@ -688,7 +688,7 @@ export default function WalletModal({
     const active=()=>pixStatusFlight.current===task&&pixView.current?.scope===pixScope&&pixView.current?.session===session&&pixView.current?.isOpen&&pixView.current?.tab==="deposit";
     setTenantPixStatus(null);setTenantPixStatusBusy(true);setTenantPixStatusError("");
     try{
-      const value=await tenantPixCommand(pixScope,"status");
+      const value=await productionPixCommand(pixScope,"status");
       if(active())setTenantPixStatus({scope:pixScope,session,value});
     }catch(e){if(active()){setTenantPixStatus(null);setTenantPixStatusError(e?.message||"Não foi possível consultar o gateway.");}}
     finally{if(active())setTenantPixStatusBusy(false);if(pixStatusFlight.current===task)pixStatusFlight.current=null;}
@@ -696,8 +696,10 @@ export default function WalletModal({
   useEffect(()=>{
     if(!pixScope||!isOpen||tab!=="deposit")return;
     void refreshTenantPixStatus();
-    const previous=previousPixTestRequest(pixScope);
-    if(previous){setDepositValue(String(previous.amount));setTestPayerEmail(previous.payerEmail);}
+    try {
+      const previous=previousProductionRequest(pixScope);
+      if(previous && previous.currency===pixScope.currency)setDepositValue(String(previous.amount));
+    } catch(e){setDepositError(e?.message||"Não foi possível recuperar a solicitação anterior.");}
     return ()=>{pixStatusFlight.current=null;};
   },[pixScope,pixSession,isOpen,tab,refreshTenantPixStatus]);
   tenantPromoInputRef.current = {code:String(promoCode||"").trim().toUpperCase(), amount:depositNumber, active:hasPromo, scope:tenantWallet?.financialScope};
@@ -868,23 +870,20 @@ export default function WalletModal({
       setDepositBusy(true);setDepositError("");setDepositInfo(null);setTenantPixResult(null);setCopiedPix(false);clearDepositTimer();clearDepositPoll();cleanupDepositRealtime();
       try{
         // Revalida a seleção no servidor imediatamente antes de criar o Pix.
-        const freshStatus=await tenantPixCommand(scope,"status");
+        const freshStatus=await productionPixCommand(scope,"status");
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit")return;
         setTenantPixStatus({scope,session,value:freshStatus});
         setTenantPixStatusError("");
-        if(freshStatus.selected_environment!=="test"||freshStatus.test_ready!==true||freshStatus.configuration_error!==null){
-          throw Error(describePixGateway(freshStatus));
-        }
-        const payer_email=testPayerEmail.trim().toLowerCase();
-        const key=pixTestRequestKey(scope,depositNumber,payer_email);
-        const out=await tenantPixCommand(scope,"create",{request_id:key.id,amount:depositNumber,payer_email});
-        if(pixTestTerminal(out.status))key.clear();
+        if(!productionReady(freshStatus))throw Error(describeProductionGateway(freshStatus));
+        const key=productionRequestKey(scope,depositNumber);
+        const out=await productionPixCommand(scope,"create",{request_id:key.id,amount:depositNumber});
+        if(productionTerminal(out))key.clear();
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit")return;
         setTenantPixResult(out);
-        setDepositInfo({depositId:out.deposit_id,provider_payment_id:out.payment_id,payload:out.qr?.payload||null,encodedImage:out.qr?.encodedImage||null,quote:{pixAmountBrl:out.amount},environment:"test",request_id:out.request_id,expires_at:out.expires_at});
+        setDepositInfo({depositId:out.deposit_id,provider_payment_id:out.payment_id,payload:out.qr?.payload||null,encodedImage:out.qr?.encodedImage||null,quote:{pixAmountBrl:out.pix_amount_brl},environment:"production",request_id:out.request_id,expires_at:out.expires_at});
         setDepositExpiresSec(pixSecondsRemaining(out.expires_at));
-        setDepositStep(pixTestTerminal(out.status)?3:2);
-      }catch(e){if(pixView.current?.scope===scope&&pixView.current?.session===session&&pixView.current?.isOpen)setDepositError(e?.message||"Não foi possível criar o Pix de teste.");}
+        setDepositStep(productionTerminal(out)?3:2);
+      }catch(e){if(pixView.current?.scope===scope&&pixView.current?.session===session&&pixView.current?.isOpen)setDepositError(e?.message||"Não foi possível criar o Pix.");}
       finally{if(pixCreateFlight.current===task){pixCreateFlight.current=null;if(pixView.current?.scope===scope&&pixView.current?.session===session)setDepositBusy(false);}}
       return;
     }
@@ -1017,7 +1016,7 @@ export default function WalletModal({
       return;
     }
     clearDepositTimer();
-    if (depositInfo?.environment === "test") {
+    if (depositInfo?.environment === "production") {
       const tick = () => setDepositExpiresSec(pixSecondsRemaining(depositInfo.expires_at));
       tick();
       depositTimerRef.current = setInterval(tick, 1000);
@@ -1079,7 +1078,7 @@ export default function WalletModal({
 
   const copyPix = async () => {
     const payload = depositInfo?.payload ? String(depositInfo.payload) : "";
-    if (!payload || (depositInfo?.environment === "test" && pixSecondsRemaining(depositInfo.expires_at) === 0)) return;
+    if (!payload || (depositInfo?.environment === "production" && (pixSecondsRemaining(depositInfo.expires_at) === 0 || pixNotPayable))) return;
     SoundManager.uiClick();
     const ok = await copyToClipboard(payload);
     setCopiedPix(ok);
@@ -1301,14 +1300,14 @@ export default function WalletModal({
       if(!scope||!id||pixPollFlight.current)return null;
       const task={scope,session,id};pixPollFlight.current=task;
       try{
-        const out=await tenantPixCommand(scope,"reconcile",{deposit_id:id});
-        if(pixTestTerminal(out.status))clearPixTestRequest(scope,out.request_id);
+        const out=await productionPixCommand(scope,"reconcile",{deposit_id:id});
+        if(productionTerminal(out))clearProductionRequest(scope,out.request_id);
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit"||pixView.current?.depositId!==id)return null;
         setTenantPixResult(out);setDepositError("");
-        if(pixTestTerminal(out.status)){clearDepositTimer();clearDepositPoll();setDepositStep(3);}
+        if(productionTerminal(out)){clearDepositTimer();clearDepositPoll();setDepositStep(3);if(out.credited)void Promise.allSettled([fetchWithdrawLimits(),fetchActiveBonusUsage(user.id)]);}
         else setDepositInfo(old=>old?.depositId===id?{...old,payload:out.qr?.payload||old.payload,encodedImage:out.qr?.encodedImage||old.encodedImage}:old);
         return out;
-      }catch(e){if(pixView.current?.scope===scope&&pixView.current?.session===session&&pixView.current?.depositId===id&&moveToProcessing)setDepositError(e?.message||"Falha ao consultar o pagamento de teste.");return null;}
+      }catch(e){if(pixView.current?.scope===scope&&pixView.current?.session===session&&pixView.current?.depositId===id&&moveToProcessing)setDepositError(e?.message||"Falha ao consultar o pagamento.");return null;}
       finally{if(pixPollFlight.current===task)pixPollFlight.current=null;}
     }
     const id = String(depositId || depositInfo?.depositId || '').trim();
@@ -2484,14 +2483,10 @@ try { window.focus(); window.print(); } catch (e) {}
                           </div>
                         </div>
                         {tenantWallet && <div role="status" style={{padding:12,border:"1px solid #384453",borderRadius:8,marginBottom:12}}>
-                          <strong>{tenantPixStatusBusy ? "Mercado Pago · consultando" : pixPresentationMode.isTestSelected ? "Mercado Pago · TESTE" : currentPixStatus?.production_configured ? "Mercado Pago · PRODUÇÃO" : "Depósito Pix"}</strong>
-                          <div style={{fontSize:12,marginTop:6,color:"#b8c5d5"}}>{tenantPixStatusBusy ? "Consultando disponibilidade…" : tenantPixStatusError ? "Não foi possível confirmar a configuração. Tente atualizar." : describePixGateway(currentPixStatus)}</div>
+                          <strong>{tenantPixStatusBusy ? "Mercado Pago · consultando" : "Mercado Pago · PRODUÇÃO"}</strong>
+                          <div style={{fontSize:12,marginTop:6,color:"#b8c5d5"}}>{tenantPixStatusBusy ? "Consultando disponibilidade…" : tenantPixStatusError ? "Não foi possível confirmar a configuração. Tente atualizar." : describeProductionGateway(currentPixStatus)}</div>
                           {tenantPixStatusError && <div role="alert" style={{color:"#ff6b6b",fontSize:12}}>{tenantPixStatusError}</div>}
                           <button type="button" className={styles.supportLink} disabled={tenantPixStatusBusy||depositBusy} onClick={refreshTenantPixStatus}>Atualizar configuração</button>
-                          {pixTestReady && <label style={{display:"block",marginTop:10,fontSize:12}}>E-mail do comprador de teste (Mercado Pago)
-                            <input type="email" className={styles.promoInput} style={{width:"100%",boxSizing:"border-box",marginTop:5}} autoComplete="off" maxLength={254} value={testPayerEmail} onChange={e=>setTestPayerEmail(e.target.value)} disabled={depositBusy} placeholder="Comprador de teste"/>
-                          </label>}
-                          {pixTestReady && <div style={{fontSize:12,marginTop:6}}>Faixa de homologação: R$ 60,00 a R$ 500,00, respeitando os limites da corretora. Bônus: somente consulta, não aplicado ao Pix de teste.</div>}
                         </div>}
                         <div className={styles.valueRow}>
                           <div className={styles.valuePrefix}>{accountCurrencySymbol}</div>
@@ -2506,7 +2501,7 @@ try { window.focus(); window.print(); } catch (e) {}
                         ) : null}
 
                         <div className={styles.quickGrid}>
-                          {((accountCurrency==="BRL"&&depositLimits ? [...new Set([minPixBrl,...quickValues])].filter(v=>withinPixLimits(v,depositLimits)).sort((a,b)=>a-b) : quickValues).filter(v=>!tenantWallet||!pixTestReady||validTestAmount(v))).map((v) => (
+                          {((accountCurrency==="BRL"&&depositLimits ? [...new Set([minPixBrl,...quickValues])].filter(v=>withinPixLimits(v,depositLimits)).sort((a,b)=>a-b) : quickValues)).map((v) => (
                             <button
                               type="button"
                               key={v}
@@ -2628,7 +2623,7 @@ try { window.focus(); window.print(); } catch (e) {}
                             <path d="M6.5 9.5L12 15l5.5-5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         </span>
-                        <span className={styles.receiveTitle}>{tenantWallet && pixPresentationMode.isTestSelected ? "Total estimado (sem crédito em teste)" : t("wallet:deposit.you_receive")}</span>
+                        <span className={styles.receiveTitle}>{t("wallet:deposit.you_receive")}</span>
                       </div>
                       <div className={styles.receiveValue}>{moneyText(receiveTotal)}</div>
                       <button
@@ -2640,7 +2635,7 @@ try { window.focus(); window.print(); } catch (e) {}
                         }}
                         disabled={!canDeposit || depositBusy}
                       >
-                        {depositBusy ? t("wallet:deposit.generating") : tenantWallet ? (tenantPixStatusBusy ? "Consultando gateway…" : pixTestReady ? "Gerar Pix de teste" : "Pix indisponível") : t("wallet:deposit.deposit")}
+                        {depositBusy ? t("wallet:deposit.generating") : tenantWallet ? (tenantPixStatusBusy ? "Consultando gateway…" : pixProductionReady ? t("wallet:deposit.deposit") : "Pix indisponível") : t("wallet:deposit.deposit")}
                       </button>
                       <div className={styles.helpText}>{t("wallet:deposit.support_question")}</div>
                       <button type="button" className={styles.supportLink} onClick={openSupportPanel}>
@@ -2653,17 +2648,16 @@ try { window.focus(); window.print(); } catch (e) {}
                 {depositStep === 2 && (
                   <div className={styles.payPage}>
                     <div className={styles.payCard}>
-                      <div className={styles.paymentTitle}>{depositInfo?.environment==="test" ? "PIX · HOMOLOGAÇÃO" : t("wallet:deposit.pix_payment_title")}</div>
-                      {depositInfo?.environment==="test"&&<div role="note" style={{color:"#f4c77b",fontSize:13,marginTop:8}}>Não pague com seu banco. Utilize somente o ambiente de teste do Mercado Pago. Este pagamento não credita saldo real.</div>}
+                      <div className={styles.paymentTitle}>{t("wallet:deposit.pix_payment_title")}</div>
                       {depositExpiresSec > 0 ? (
                         <div style={{ marginTop: 6, fontSize: 12, opacity: 0.85, color: "#9aa4b2" }}>
                           {t("wallet:deposit.qr_expires_in")} <b>{formatMMSS(depositExpiresSec)}</b>
                         </div>
-                      ) : pixTestExpired ? (
+                      ) : pixExpired ? (
                         <div role="status" style={{marginTop:6,fontSize:12,color:"#f4c77b"}}>QR Code expirado. Consulte o status do pagamento antes de gerar outro.</div>
                       ) : null}
                       <div className={styles.paymentSub}>
-                        {depositInfo?.environment==="test" ? "Valor de teste:" : t("wallet:deposit.deposit_correct_amount")} <b>{moneyText(depositInfo?.quote?.pixAmountBrl ?? depositNumber, "BRL")}</b> {depositInfo?.environment==="test" ? "" : t("wallet:deposit.to_key")+":"}
+                        {t("wallet:deposit.deposit_correct_amount")} <b>{moneyText(depositInfo?.quote?.pixAmountBrl ?? depositNumber, "BRL")}</b> {t("wallet:deposit.to_key")+":"}
                       </div>
                       <div
                         className={styles.qrBox}
@@ -2674,8 +2668,8 @@ try { window.focus(); window.print(); } catch (e) {}
                           overflow: "hidden",
                         }}
                       >
-                        {pixTestExpired ? (
-                          <div role="status" style={{padding:24,textAlign:"center"}}>QR Code expirado</div>
+                        {pixHidden ? (
+                          <div role="status" style={{padding:24,textAlign:"center"}}>{pixNotPayable ? "Pagamento em verificação. Não realize outro pagamento." : "QR Code expirado"}</div>
                         ) : depositInfo?.encodedImage ? (
                           <img
                             alt={t("wallet:deposit.qr_alt")}
@@ -2694,13 +2688,13 @@ try { window.focus(); window.print(); } catch (e) {}
                       </div>
                       <div className={styles.pixCopyTitle}>{t("wallet:deposit.pix_copy_title")}</div>
                       <div className={styles.pixCopyRow}>
-                        <div className={styles.pixPayloadBox}>{!pixTestExpired && depositInfo?.payload ? String(depositInfo.payload) : "—"}</div>
-                        <button type="button" className={styles.copyBtn} onClick={copyPix} disabled={!depositInfo?.payload || pixTestExpired}>
+                        <div className={styles.pixPayloadBox}>{!pixHidden && depositInfo?.payload ? String(depositInfo.payload) : "—"}</div>
+                        <button type="button" className={styles.copyBtn} onClick={copyPix} disabled={!depositInfo?.payload || pixHidden}>
                           {copiedPix ? t("wallet:common.copied") : t("wallet:common.copy_code")}
                         </button>
                       </div>
                       <div className={styles.pixWarn}>
-                        {depositInfo?.environment==="test" ? "A confirmação é consultada no Mercado Pago. Nenhum crédito será efetuado." : t("wallet:deposit.pix_warning")}
+                        {t("wallet:deposit.pix_warning")}
                       </div>
                       {depositError ? (
                         <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
@@ -2716,7 +2710,7 @@ try { window.focus(); window.print(); } catch (e) {}
                         }}
                         disabled={depositBusy}
                       >
-                        {depositInfo?.environment==="test" ? "Consultar pagamento de teste" : t("wallet:deposit.i_paid")}
+                        {t("wallet:deposit.i_paid")}
                       </button>
                       <div className={styles.payBottomSpacer} />
                     </div>
@@ -2734,9 +2728,9 @@ try { window.focus(); window.print(); } catch (e) {}
                           </svg>
                         </div>
                         <div className={styles.processingText}>
-                          <div className={styles.processingTitle}>{pixPresentationMode.isTestPayment && tenantPixResult ? (tenantPixResult.status==="approved" ? "Pagamento de teste aprovado" : "Pagamento de teste encerrado") : t("wallet:deposit.processing_title")}</div>
-                          <div className={styles.processingP}>{pixPresentationMode.isTestPayment && tenantPixResult ? `Status do provedor: ${tenantPixResult.status}.` : t("wallet:deposit.processing_p1")}</div>
-                          <div className={styles.processingP}>{pixPresentationMode.isTestPayment && tenantPixResult ? "Nenhum crédito de saldo ou bônus real foi efetuado." : t("wallet:deposit.processing_p2")}</div>
+                          <div className={styles.processingTitle}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "Depósito creditado" : "Pagamento encerrado") : t("wallet:deposit.processing_title")}</div>
+                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? `Status do pagamento: ${tenantPixResult.status}.` : t("wallet:deposit.processing_p1")}</div>
+                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "Crédito confirmado pelo servidor." : "Nenhum crédito confirmado nesta solicitação.") : t("wallet:deposit.processing_p2")}</div>
                         </div>
                       </div>
                       <button
