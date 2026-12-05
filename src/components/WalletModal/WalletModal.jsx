@@ -1,7 +1,7 @@
 import {ORIGINAL_DOMAIN, ORIGINAL_TENANT, fetchDepositLimits, withinPixLimits} from "@/depositLimitsV113.mjs";
 import {tenantBonusCommand} from "@/tenantBonusV111.mjs";
 import {pixSecondsRemaining} from "@/tenantPixPresentationV115.mjs";
-import {describeProductionGateway, productionPixCommand, productionReady, productionRequestKey, clearProductionRequest, previousProductionRequest, productionTerminal, validProductionAmount} from "@/tenantPixProduction.mjs";
+import {productionPixCommand, productionReady, productionRequestKey, clearProductionRequest, previousProductionRequest, productionTerminal, validProductionAmount} from "@/tenantPixProduction.mjs";
 import {useTenantReadV109} from "@/useTenantReadV109.js";
 import {tenantHistoryRows} from "@/tenantReadV109.mjs";
 import {tenantWithdrawCommand,withdrawalRequestKey} from "@/tenantWithdrawV1010.mjs";
@@ -874,7 +874,7 @@ export default function WalletModal({
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit")return;
         setTenantPixStatus({scope,session,value:freshStatus});
         setTenantPixStatusError("");
-        if(!productionReady(freshStatus))throw Error(describeProductionGateway(freshStatus));
+        if(!productionReady(freshStatus))throw Error(freshStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "Confirme seu e-mail para depositar." : "Pix temporariamente indisponível. Tente novamente.");
         const key=productionRequestKey(scope,depositNumber);
         const out=await productionPixCommand(scope,"create",{request_id:key.id,amount:depositNumber});
         if(productionTerminal(out))key.clear();
@@ -2482,12 +2482,12 @@ try { window.focus(); window.print(); } catch (e) {}
                             </div>
                           </div>
                         </div>
-                        {tenantWallet && <div role="status" style={{padding:12,border:"1px solid #384453",borderRadius:8,marginBottom:12}}>
-                          <strong>{tenantPixStatusBusy ? "Mercado Pago · consultando" : "Mercado Pago · PRODUÇÃO"}</strong>
-                          <div style={{fontSize:12,marginTop:6,color:"#b8c5d5"}}>{tenantPixStatusBusy ? "Consultando disponibilidade…" : tenantPixStatusError ? "Não foi possível confirmar a configuração. Tente atualizar." : describeProductionGateway(currentPixStatus)}</div>
-                          {tenantPixStatusError && <div role="alert" style={{color:"#ff6b6b",fontSize:12}}>{tenantPixStatusError}</div>}
-                          <button type="button" className={styles.supportLink} disabled={tenantPixStatusBusy||depositBusy} onClick={refreshTenantPixStatus}>Atualizar configuração</button>
-                        </div>}
+                        {tenantWallet && !tenantPixStatusBusy && !pixProductionReady && (tenantPixStatusError || currentPixStatus) && (
+                          <div role="status" style={{marginBottom:8,fontSize:12,color:"#b8c5d5"}}>
+                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "Confirme seu e-mail para depositar." : "Pix temporariamente indisponível."}{" "}
+                            <button type="button" className={styles.supportLink} disabled={depositBusy} onClick={refreshTenantPixStatus}>Tentar novamente</button>
+                          </div>
+                        )}
                         <div className={styles.valueRow}>
                           <div className={styles.valuePrefix}>{accountCurrencySymbol}</div>
                           <input className={styles.valueInput} value={depositValue} onChange={(e) => setDepositValue(e.target.value)} inputMode="decimal" />
@@ -2635,7 +2635,7 @@ try { window.focus(); window.print(); } catch (e) {}
                         }}
                         disabled={!canDeposit || depositBusy}
                       >
-                        {depositBusy ? t("wallet:deposit.generating") : tenantWallet ? (tenantPixStatusBusy ? "Consultando gateway…" : pixProductionReady ? t("wallet:deposit.deposit") : "Pix indisponível") : t("wallet:deposit.deposit")}
+                        {depositBusy ? t("wallet:deposit.generating") : t("wallet:deposit.deposit")}
                       </button>
                       <div className={styles.helpText}>{t("wallet:deposit.support_question")}</div>
                       <button type="button" className={styles.supportLink} onClick={openSupportPanel}>
@@ -2729,8 +2729,8 @@ try { window.focus(); window.print(); } catch (e) {}
                         </div>
                         <div className={styles.processingText}>
                           <div className={styles.processingTitle}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "Depósito creditado" : "Pagamento encerrado") : t("wallet:deposit.processing_title")}</div>
-                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? `Status do pagamento: ${tenantPixResult.status}.` : t("wallet:deposit.processing_p1")}</div>
-                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "Crédito confirmado pelo servidor." : "Nenhum crédito confirmado nesta solicitação.") : t("wallet:deposit.processing_p2")}</div>
+                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "Seu depósito foi confirmado." : "O pagamento não foi concluído.") : t("wallet:deposit.processing_p1")}</div>
+                          <div className={styles.processingP}>{pixProductionPayment && tenantPixResult ? (tenantPixResult.credited ? "O valor já foi adicionado à sua carteira." : "Se você realizou o pagamento, fale com o suporte antes de tentar novamente.") : t("wallet:deposit.processing_p2")}</div>
                         </div>
                       </div>
                       <button
