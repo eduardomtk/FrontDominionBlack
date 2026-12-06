@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/services/supabaseClient";
 import BrandLogo from "@/components/BrandLogo/BrandLogo";
+import { TenantMark } from "../TenantBrandV75.jsx";
 
 function DominionBrand() {
   return (
@@ -11,7 +12,7 @@ function DominionBrand() {
   );
 }
 
-export default function VerifyEmailPage() {
+export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null, confirmTenantToken = null } = {}) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
 
@@ -19,7 +20,9 @@ export default function VerifyEmailPage() {
   const [msg, setMsg] = useState("Verificando seu e-mail...");
   const [isMobilePortrait, setIsMobilePortrait] = useState(false);
 
-  const token = useMemo(() => params.get("token"), [params]);
+  const token = useMemo(() => tenantBrand ? tenantToken : params.get("token"), [params, tenantBrand, tenantToken]);
+  const tenantRequest = useRef(null);
+  const tenantSupport = tenantBrand ? tenantBrand.support : "support@dominionblack.com";
 
   useEffect(() => {
     function updateViewportMode() {
@@ -48,9 +51,15 @@ export default function VerifyEmailPage() {
         return;
       }
 
-      const { data, error } = await supabase.functions.invoke("confirm-email-verification", {
-        body: { token },
-      });
+      let data, error;
+      if (tenantBrand) {
+        if (!tenantRequest.current || tenantRequest.current.token !== token) {
+          tenantRequest.current = { token, promise: Promise.resolve().then(() => confirmTenantToken(token)) };
+        }
+        try { data = await tenantRequest.current.promise; } catch (e) { error = e; }
+      } else {
+        ({ data, error } = await supabase.functions.invoke("confirm-email-verification", { body: { token } }));
+      }
 
       if (!alive) return;
 
@@ -72,7 +81,7 @@ export default function VerifyEmailPage() {
       alive = false;
       if (redirectTimer) clearTimeout(redirectTimer);
     };
-  }, [token, navigate]);
+  }, [token, navigate, tenantBrand, confirmTenantToken]);
 
   const icon =
     state === "loading" ? "⏳" : state === "success" ? "✓" : "⚠";
@@ -122,7 +131,7 @@ export default function VerifyEmailPage() {
 
       <div style={currentCardStyle} role="status" aria-live="polite">
         <div style={styles.headerWrap}>
-          <DominionBrand />
+          {tenantBrand ? <div style={styles.authBrandLogoWrap}><TenantMark brand={tenantBrand}/></div> : <DominionBrand />}
           <div style={styles.subtitle}>Confirmação de e-mail da sua conta</div>
         </div>
 
@@ -169,9 +178,9 @@ export default function VerifyEmailPage() {
           <div style={styles.supportText}>
             Se você não solicitou essa verificação ou tiver qualquer dificuldade, fale com o suporte.
           </div>
-          <a href="mailto:support@dominionblack.com" style={styles.supportLink}>
-            support@dominionblack.com
-          </a>
+          {tenantSupport && <a href={`mailto:${tenantSupport}`} style={styles.supportLink}>
+            {tenantSupport}
+          </a>}
         </div>
 
         <div style={currentSmallStyle}>
