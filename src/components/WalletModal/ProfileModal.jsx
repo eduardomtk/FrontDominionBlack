@@ -859,7 +859,7 @@ export default function ProfileModal({
 
   const avatarBust = useMemo(() => {
     const base = avatarUrl || "";
-    if (tenantProfile && base.startsWith("data:image/jpeg;base64,")) return base;
+    if (tenantProfile && /^data:image\/(png|jpeg|webp);base64,/.test(base)) return base;
     if (!base) return "";
     const v = profile?.updated_at || profile?.avatar_updated_at || avatarVersion || Date.now();
     const sep = base.includes("?") ? "&" : "?";

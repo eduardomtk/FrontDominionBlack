@@ -92,7 +92,7 @@ export default function LandingPage({whiteLabel=null,domain=""}={}) {
   };
 
   return (
-    <div className={`${styles.page}${whiteLabel?" wl75-shared":""}`} style={whiteLabel?tenantTheme(whiteLabel):undefined}>
+    <div className={`${styles.page}${whiteLabel?" wl75-shared":""}`} style={whiteLabel?{...tenantTheme(whiteLabel),'--wl-asset-bg':`url("${validImage(whiteLabel.assets?.asset_bg)?whiteLabel.assets.asset_bg:'/assets/landing/bg-on.jpg'}")`,...(validImage(whiteLabel.assets?.trade_bg)?{'--wl-trade-bg':`url("${whiteLabel.assets.trade_bg}")`}:{})}:undefined}>
       {/* BACKGROUND EFFECTS */}
       <div className={styles.bgImage} aria-hidden="true" />
       <div className={styles.gridOverlay} aria-hidden="true" />

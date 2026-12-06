@@ -32,7 +32,7 @@ if (!localPreview && allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_P
     applyPreviewMetadata(document,full);assetsApi.applyBrandIcon(document,full);boot.rememberBootBrand(storage,domain,full);root.render(<Loading brand={full}/>);
     if(!localPreview&&window.location.protocol==='https:'){
       // Public contact lookup is optional; neither it nor cached data changes authorization.
-      const [support,{default:Auth}]=await Promise.all([contact,authModule]);root.render(<Auth brand={{...full,support}} domain={host}/>);
+      const [support,{default:Auth}]=await Promise.all([contact,authModule]);root.render(<Auth brand={{...full,support:full.support||support,supportReady:full.supportReady||Boolean(support)}} domain={host}/>);
     }else{const {default:Preview}=await import('./WhiteLabelPreviewV71.jsx');root.render(<Preview brand={full} domain={domain} localPreview={Boolean(localPreview)}/>);}
   }).catch(()=>root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Não foi possível carregar a plataforma.</main>));
 }

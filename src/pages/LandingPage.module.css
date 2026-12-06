@@ -281,7 +281,7 @@
     linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.22) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.64) 45%, rgba(0, 0, 0, 0.94) 100%),
     radial-gradient(circle at 30% 40%, rgba(var(--wl-rgb, 0, 163, 255), 0.12), transparent 62%),
-    url("/assets/landing/bgon.jpg");
+    var(--wl-asset-bg, url("/assets/landing/bgon.jpg"));
   background-size: auto, auto, auto, cover;
   background-position: center, center, center, 50% 40%;
   opacity: 1;
@@ -618,7 +618,7 @@
 
 .cxAtvs {
   border: 1px solid rgba(var(--wl-rgb, 0, 163, 255), 0.75);
-  background-image: url("/assets/landing/bgtrade.jpg");
+  background-image: var(--wl-trade-bg, url("/assets/landing/bgtrade.jpg"));
   background-position: 50%;
   background-size: cover;
   border-radius: 18px;
@@ -1033,7 +1033,7 @@
     background-image:
       linear-gradient(180deg, rgba(0, 0, 0, 0.90) 0%, rgba(0, 0, 0, 0.58) 42%, rgba(0, 0, 0, 0.96) 100%),
       radial-gradient(circle at 50% 24%, rgba(var(--wl-rgb, 0, 163, 255), 0.12), transparent 56%),
-      url("/assets/landing/bgon.jpg");
+      var(--wl-asset-bg, url("/assets/landing/bgon.jpg"));
     background-position: center top, center top, 52% 22%;
     background-size: auto, auto, cover;
   }

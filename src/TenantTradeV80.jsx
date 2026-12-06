@@ -53,7 +53,7 @@ function DemoWorkspace({brand,scope,account,activePanel,setPanel,state,real,acco
  return <div className="wl80-trade" style={tenantTheme(brand)}>
   <TradingLayout viewport={viewport} header={<Header tenantMark={<TenantMark brand={brand}/>} onTenantProfile={showProfile} onOpenWallet={setPanel}/>}
    leftPanel={<Sidebar activePanel={activePanel} setActivePanel={setPanel}/>}
-   chart={<><ChartWorkspace tenantScope={scope} tenantLogo={brand.assets?.logo||null}/>{error&&<div className="wl80-notice" role="alert">{error}<button onClick={refresh}>Atualizar</button></div>}</>}
+   chart={<><ChartWorkspace tenantScope={scope} tenantLogo={brand.assets?.chart||'/backgrounds/trade_pro.jpg'}/>{error&&<div className="wl80-notice" role="alert">{error}<button onClick={refresh}>Atualizar</button></div>}</>}
    rightPanel={<RightTradePanel/>} bottomPanel={<BottomStatusBar/>}/>
   <MaintenanceOverlay/>
   <ResultToastRenderer/>
@@ -144,7 +144,7 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
    return run('open',{id:crypto.randomUUID(),symbol:t.symbol,timeframe:chartTf,expiration_label:t.expirationLabel,direction:t.direction,amount:t.amount,price:q.price,expires_ms:t.expirationTime});
  },[run,accountType,market,maintenance.tradingLocked,maintenance.enabled,maintenance.message,realTrade.open]);
  const resetDemo=useCallback(()=>run('reset'),[run]);
- const auth=useMemo(()=>({tenantDemo:true,user:{id:account.id,email:account.email},profile:{...details?.details,currency:account.currency,country_code:account.country_code,email:account.email,email_verified:account.email_verified,updated_at:details?.updated_at},loading:false,sessionReady:true,profileReady:!profileLoading,profileLoading,isAuthenticated:true,avatarUrl:details?.avatar||null,upsertProfile,refreshProfile,signOut:async()=>{await logout();return {error:null};}}),[account,logout,details,profileLoading,upsertProfile,refreshProfile]);
+ const auth=useMemo(()=>({tenantDemo:true,user:{id:account.id,email:account.email},profile:{...details?.details,currency:account.currency,country_code:account.country_code,email:account.email,email_verified:account.email_verified,updated_at:details?.updated_at},loading:false,sessionReady:true,profileReady:!profileLoading,profileLoading,isAuthenticated:true,avatarUrl:details?.avatar||brand.assets?.avatar||'/default-avatar.jpg',upsertProfile,refreshProfile,signOut:async()=>{await logout();return {error:null};}}),[account,logout,details,profileLoading,upsertProfile,refreshProfile,brand.assets?.avatar]);
  const balance=useMemo(()=>({balance:accountType==='DEMO'?state.balance:displayedReal?.balance??null,ready:state.revision>=0&&real!==null,readyByType:{DEMO:state.revision>=0,REAL:real!==null},balances:{REAL:displayedReal?.balance??null,DEMO:state.balance},realBalance:displayedReal?.balance??null,demoBalance:state.balance,resetDemoBalance:resetDemo}),[state,displayedReal,real,accountType,resetDemo]);
  const acknowledgeResult=useCallback(key=>setResultQueue(q=>q.filter(t=>t.key!==key)),[]);const claimResultSound=useCallback(key=>{if(claimed.current.has(key))return false;claimed.current.add(key);return true;},[]);
  const realActive=useMemo(()=>(realSnapshot?.active||[]).map(toRealTrade),[realSnapshot]);
