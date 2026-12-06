@@ -24,7 +24,7 @@ if (!localPreview && allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_P
   Promise.all([import('./TenantLoadingV75.jsx'),import('./tenantBootV75.mjs'),import('./brandV74.mjs')]).then(async ([{default:Loading},boot,assetsApi])=>{
     let storage;try{storage=window.sessionStorage;}catch{}
     root.render(<Loading brand={boot.readBootBrand(storage,domain)}/>);
-    const contact=live?fetch(`${options.url}/rest/v1/rpc/db_wl_public_contact_v75`,{method:'POST',headers:{apikey:options.key,...(options.key?.startsWith('eyJ')?{Authorization:`Bearer ${options.key}`} : {}),'Content-Type':'application/json'},body:JSON.stringify({p_domain:domain}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(2500)}).then(r=>r.ok?r.json():null).then(v=>v?.domain===domain?boot.safeSupport(v.support_email,domain):null).catch(()=>null):Promise.resolve(null);
+    const contact=live?fetch(`${options.url}/rest/v1/rpc/db_wl_public_contact_v75`,{method:'POST',headers:{apikey:options.key,...(options.key?.startsWith('eyJ')?{Authorization:`Bearer ${options.key}`} : {}),'Content-Type':'application/json'},body:JSON.stringify({p_domain:domain}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(2500)}).then(r=>r.ok?r.json():null).then(v=>v?.domain===domain?{email:boot.safeSupport(v.support_email,domain),ready:v.support_ready===true}:null).catch(()=>null):Promise.resolve(null);
     const [brand,assets,content]=await Promise.all([resolveDraft(domain,options).catch(()=>null),assetsApi.loadAssets(domain,options).catch(()=>({})),assetsApi.loadContent(domain,options).catch(()=>({}))]);
     if(!brand){boot.clearBootBrand(storage,domain);applyPreviewMetadata(document,null);root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Plataforma indisponível. Atualize a página.</main>);return;}
     const full={...brand,assets,content};
@@ -32,7 +32,7 @@ if (!localPreview && allowLegacy(host,{dev:env.DEV,previewHost:env.VITE_LEGACY_P
     applyPreviewMetadata(document,full);assetsApi.applyBrandIcon(document,full);boot.rememberBootBrand(storage,domain,full);root.render(<Loading brand={full}/>);
     if(!localPreview&&window.location.protocol==='https:'){
       // Public contact lookup is optional; neither it nor cached data changes authorization.
-      const [support,{default:Auth}]=await Promise.all([contact,authModule]);root.render(<Auth brand={{...full,support:full.support||support,supportReady:full.supportReady||Boolean(support)}} domain={host}/>);
+      const [support,{default:Auth}]=await Promise.all([contact,authModule]);root.render(<Auth brand={{...full,support:full.support||support?.email||null,supportReady:full.support?full.supportReady===true:support?.ready===true}} domain={host}/>);
     }else{const {default:Preview}=await import('./WhiteLabelPreviewV71.jsx');root.render(<Preview brand={full} domain={domain} localPreview={Boolean(localPreview)}/>);}
   }).catch(()=>root.render(<main style={{background:'#000',color:'#fff',minHeight:'100dvh',display:'grid',placeItems:'center'}}>Não foi possível carregar a plataforma.</main>));
 }

@@ -19,7 +19,7 @@ function normalizeLocale(v, fallback = "pt-BR") {
 }
 
 export function LocaleProvider({ children }) {
-  const { user, profile, profileReady, upsertProfile } = useTradingAuth();
+  const { user, profile, profileReady, upsertProfile, tenantDemo } = useTradingAuth();
 
   // ✅ hydrate instantâneo: sempre parte do localStorage (zero flicker)
   const [locale, setLocaleState] = useState(() => normalizeLocale(getStoredLocale(), "pt-BR"));
@@ -75,7 +75,7 @@ export function LocaleProvider({ children }) {
     // 3) storage (fallback)
     const stored = normalizeLocale(getStoredLocale(), "pt-BR");
 
-    const desired = profileLocale || prefsLocale || stored || "pt-BR";
+    const desired = tenantDemo ? (profileLocale || localeFromCountry(profile?.presentation_country_code || profile?.country_code || "BR")) : (profileLocale || prefsLocale || stored || "pt-BR");
 
     // aplica no runtime + storage
     if (desired && desired !== stored) {
@@ -103,7 +103,7 @@ export function LocaleProvider({ children }) {
         .then(() => upsertProfile?.({ locale: desired }))
         .catch(() => {});
     }
-  }, [profileReady, user?.id, profile?.locale, locale, upsertProfile]);
+  }, [profileReady, user?.id, profile?.locale, profile?.presentation_country_code, profile?.country_code, tenantDemo, locale, upsertProfile]);
 
   // ✅ API pública do contexto (runtime switch futuramente)
   const setLocale = useCallback(

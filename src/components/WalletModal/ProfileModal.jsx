@@ -156,7 +156,7 @@ export default function ProfileModal({
   // ✅ Detecta country atual do profile (para compatibilidade/migração)
   const profileCountryCode = useMemo(() => {
     const p = profile || {};
-    const byCode = normCountryCode(p?.country_code);
+    const byCode = normCountryCode(tenantProfile ? p?.presentation_country_code : null) || normCountryCode(p?.country_code);
     if (byCode) return byCode;
     const name = String(p?.country || "").trim().toLowerCase();
     if (!name) return null;
@@ -165,7 +165,7 @@ export default function ProfileModal({
       if (String(c.name).trim().toLowerCase() === name) return String(c.code).toUpperCase();
     }
     return null;
-  }, [profile, baseCountries]);
+  }, [profile, baseCountries, Boolean(tenantProfile)]);
 
   const profileCountryName = useMemo(() => {
     const p = profile || {};
@@ -222,7 +222,7 @@ export default function ProfileModal({
     const phone = p?.phone || "";
     const cpf = p?.cpf || "";
     // ✅ agora o form trabalha com country_code (mantendo default visual BR)
-    const cc = normCountryCode(p?.country_code) || profileCountryCode || "BR";
+    const cc = normCountryCode(tenantProfile ? p?.presentation_country_code : null) || normCountryCode(p?.country_code) || profileCountryCode || "BR";
     const city = p?.city || "";
     const sex = p?.sex || "Masculino";
     const birth = toISODate(p?.birth_date) || "";
@@ -536,7 +536,7 @@ export default function ProfileModal({
     (emailConfirmed ? 1 : 0) + (hasFilledPersonalData ? 1 : 0) + (identityVerified ? 1 : 0);
   const remainingCount = Math.max(0, 3 - completedCount);
   const cpfLocked = Boolean(profile?.cpf && String(profile.cpf).trim().length > 0);
-  const birthLocked = Boolean(profile?.birth_date);
+  const birthLocked = Boolean(tenantProfile || profile?.birth_date);
 
   const tenantKycCommand=tenantProfile?.kycCommand;
   const fetchLatestKyc = useCallback(async (uid) => {
@@ -667,8 +667,7 @@ export default function ProfileModal({
       nickname,
       phone,
       // ✅ padronização
-      country_code,
-      country,
+      ...(tenantProfile ? { presentation_country_code: country_code } : {country_code, country}),
       city,
       sex,
       ranking_opt_in,
@@ -1719,11 +1718,11 @@ export default function ProfileModal({
                     <input className={styles.input} value={form.telefone} onChange={(e) => setField("telefone", e.target.value)} />
                   </div>
                   <div className={styles.field}>
-                    <label className={styles.label}>{t("profile:form.country")}</label>
+                    <label className={styles.label}>{t("profile:form.country")}{tenantProfile ? " / idioma da interface" : ""}</label>
                     <select
                       className={`${styles.input} ${styles.selectBlue}`}
                       value={form.pais}
-                      disabled={!!tenantProfile}
+                      disabled={profileLoading}
                       onChange={(e) => setField("pais", e.target.value)}
                     >
                       {countries.map((c) => (
@@ -1732,6 +1731,7 @@ export default function ProfileModal({
                         </option>
                       ))}
                     </select>
+                    {tenantProfile && <small>Altera o idioma de apresentação. País cadastral: {profile?.country_code || "—"}. Para corrigir o cadastro, solicite ao suporte.</small>}
                   </div>
                   <div className={styles.field}>
                     <label className={styles.label}>{t("profile:form.city")}</label>

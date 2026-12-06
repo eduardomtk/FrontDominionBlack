@@ -119,12 +119,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0;
+  gap: 8px;
 }
 
 .titlePrefix {
   display: inline-block;
-  margin-right: -7px;
+  margin-right: 0;
 }
 
 .titleBrand {
@@ -321,7 +321,7 @@
   }
 
   .titlePrefix {
-    margin-right: -5px;
+    margin-right: 0;
   }
 
   .titleBrand {

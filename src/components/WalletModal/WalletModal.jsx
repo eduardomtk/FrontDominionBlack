@@ -885,7 +885,7 @@ export default function WalletModal({
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit")return;
         setTenantPixStatus({scope,session,value:freshStatus});
         setTenantPixStatusError("");
-        if(!productionReady(freshStatus))throw Error(freshStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "Confirme seu e-mail para depositar." : "Pix temporariamente indisponível. Tente novamente.");
+        if(!productionReady(freshStatus))throw Error(freshStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "O e-mail cadastrado precisa de revisão. Se o endereço estiver incorreto, solicite a correção ao suporte." : "Pix temporariamente indisponível. Tente novamente.");
         const selectedOffer=hasPromo?promoMeta:null;
         if(hasPromo&&(!promoApplied||selectedOffer?.redemption_enabled!==true||selectedOffer.deposit_amount!==depositNumber||freshStatus.bonus_enabled!==true))throw Error("Confira o código promocional e o valor do depósito.");
         const key=productionRequestKey(scope,depositNumber,undefined,undefined,selectedOffer);
@@ -2538,8 +2538,8 @@ try { window.focus(); window.print(); } catch (e) {}
                         </div>
                         {tenantWallet && !tenantPixStatusBusy && !pixProductionReady && (tenantPixStatusError || currentPixStatus) && (
                           <div role="status" style={{marginBottom:8,fontSize:12,color:"#b8c5d5"}}>
-                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "Confirme seu e-mail para depositar." : "Pix temporariamente indisponível."}{" "}
-                            <button type="button" className={styles.supportLink} disabled={depositBusy} onClick={refreshTenantPixStatus}>Tentar novamente</button>
+                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "O e-mail cadastrado precisa de revisão. Se o endereço estiver incorreto, solicite a correção ao suporte." : "Pix temporariamente indisponível."}{" "}
+                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" && <button type="button" className={styles.supportLink} onClick={()=>window.dispatchEvent(new CustomEvent("tradepro:overlay-open",{detail:{id:"support"}}))}>Abrir suporte</button>}{" "}<button type="button" className={styles.supportLink} disabled={depositBusy} onClick={refreshTenantPixStatus}>Tentar novamente</button>
                           </div>
                         )}
                         <div className={styles.valueRow}>

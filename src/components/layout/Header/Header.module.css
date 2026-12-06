@@ -44,6 +44,11 @@
   min-width: 230px;
   line-height: 1;
 }
+/* White label: reserve only the intrinsic brand width. Legacy unchanged. */
+.logo:has(:global(.wl74-brand)) { min-width: 0; max-width: min(210px, 30vw); }
+.logo:has(:global(.wl74-brand)) + .floatingPairsContainer { margin-left: 4px; padding-left: 0; }
+.logo:has(:global(.wl74-brand)) :global(.wl74-brand) { min-width: 0; max-width: 100%; white-space: nowrap; }
+.logo:has(:global(.wl74-brand)) :global(.wl74-brand strong) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .logo :global(img),
 .logo :global(svg) {
   height: 44px;

@@ -24,6 +24,7 @@ export default function SupportModal({
   usePortal = true,
   portalContainer = null,
   tenantSupport = null,
+  tenantSupportReady = false,
   tenantMark = null,
 }) {
   const [overlayVars, setOverlayVars] = useState({
@@ -195,11 +196,12 @@ export default function SupportModal({
                   Para entrar em contato, envie um email para{" "}
                   <a
                     className={styles.emailLink}
-                    href={email ? `mailto:${email}` : undefined}
+                    href={email && (!tenantMark || tenantSupportReady) ? `mailto:${email}` : undefined}
                     onClick={() => SoundManager.uiClick()}
                   >
                     {email || "Endereço de suporte indisponível"}
                   </a>
+                  {tenantMark && email && !tenantSupportReady && <span> (recebimento ainda não verificado)</span>}
                 </p>
 
                 <p>
