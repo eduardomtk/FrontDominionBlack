@@ -1238,10 +1238,17 @@ export default function ProfileModal({
 
   const sendEmailConfirmation = useCallback(async () => {
     SoundManager.uiClick();
-    if (emailConfirmed) return;
-    if (tenantProfile) { await tenantProfile.requestVerify(); return; }
+    if (emailConfirmed || emailState === "sending") return;
+    if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
     setEmailState("sending");
     try {
+      // V15.3: mesmo feedback visual do perfil original, sem usar a sessão legada.
+      if (tenantProfile) {
+        await tenantProfile.requestVerify();
+        setEmailState("sent");
+        emailTimerRef.current = setTimeout(() => setEmailState("idle"), 1400);
+        return;
+      }
       const { data } = await supabase.auth.getSession();
       const token = data?.session?.access_token || "";
       if (!token) {
@@ -1306,7 +1313,7 @@ export default function ProfileModal({
       if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
       emailTimerRef.current = setTimeout(() => setEmailState("idle"), 1600);
     }
-  }, [emailConfirmed, t, tenantProfile]);
+  }, [emailConfirmed, emailState, t, tenantProfile]);
 
   useEffect(() => {
     if (!isOpen) return;
