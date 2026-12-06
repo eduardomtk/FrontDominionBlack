@@ -105,7 +105,7 @@
   padding: 0 10px;
   font-size: 12px;
   color: rgba(157, 181, 255, 0.75);
-  background: rgba(9, 14, 24, 0.85);
+  background: rgba(var(--wl-surface-rgb, 9, 14, 24), 0.85);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 999px;
 }
@@ -135,7 +135,7 @@
   border-radius: 12px;
   border: 1px solid rgba(30, 41, 59, 0.85);
   outline: none;
-  background: rgba(11, 28, 58, 0.55);
+  background: rgba(var(--wl-raised-rgb, 11, 28, 58), 0.55);
   color: #fff;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
@@ -148,7 +148,7 @@
 .field input:focus {
   border-color: rgba(var(--wl-rgb), 0.9);
   box-shadow: 0 0 0 4px rgba(var(--wl-rgb), 0.14);
-  background: rgba(11, 28, 58, 0.62);
+  background: rgba(var(--wl-raised-rgb, 11, 28, 58), 0.62);
 }
 
 .row {
@@ -249,7 +249,7 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: #000;
+  background: var(--wl-bg, #000);
   background-image: none !important;
 }
 
@@ -354,7 +354,7 @@
   top: -0.055em;
   width: 0.68em;
   height: 0.68em;
-  background: linear-gradient(180deg, #0b121e 0%, #050812 100%);
+  background: linear-gradient(180deg, var(--wl-surface, #0b121e) 0%, var(--wl-bg, #050812) 100%);
   clip-path: polygon(0% 0%, 100% 0%, 0% 100%);
   z-index: 3;
   pointer-events: none;
@@ -367,7 +367,7 @@
   top: 0.15em;
   width: 0.14em;
   height: 0.14em;
-  background: linear-gradient(180deg, #0b121e 0%, #050812 100%);
+  background: linear-gradient(180deg, var(--wl-surface, #0b121e) 0%, var(--wl-bg, #050812) 100%);
   border-radius: 0.07em;
   opacity: 0.86;
   z-index: 3;
@@ -398,7 +398,7 @@
   transform: translateX(-52%);
   width: 0.28em;
   height: 0.12em;
-  background: linear-gradient(180deg, #0b121e 0%, #050812 100%);
+  background: linear-gradient(180deg, var(--wl-surface, #0b121e) 0%, var(--wl-bg, #050812) 100%);
   border-radius: 0.06em;
   box-shadow:
     0 0 0 0.3px rgba(0, 0, 0, 0.35),
@@ -527,8 +527,8 @@
 }
 
 .dominionBlue {
-  background: #00d4ff;
-  color: #00d4ff;
+  background: var(--wl-accent, #00d4ff);
+  color: var(--wl-accent, #00d4ff);
 }
 
 .dominionRed {

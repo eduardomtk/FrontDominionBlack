@@ -7,9 +7,9 @@
 }
 
 .timeframeButton {
-  background: #1e2633;
+  background: var(--wl-raised, #1e2633);
   color: #cfd6e4;
-  border: 1px solid #2a3444;
+  border: 1px solid var(--wl-border, #2a3444);
   border-radius: 6px;
   padding: 6px 12px;
   cursor: pointer;
@@ -17,5 +17,5 @@
 }
 
 .timeframeButton:hover {
-  background: #2a3444;
+  background: var(--wl-border, #2a3444);
 }

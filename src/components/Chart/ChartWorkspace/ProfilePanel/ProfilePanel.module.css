@@ -16,7 +16,7 @@
 
   pointer-events: auto;
 
-  background: rgba(18, 22, 30, 0.82);
+  background: rgba(var(--wl-surface-rgb, 18, 22, 30), 0.82);
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 14px;
 

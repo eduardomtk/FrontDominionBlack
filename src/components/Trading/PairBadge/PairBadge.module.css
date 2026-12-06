@@ -6,7 +6,7 @@
   padding: 6px 14px;
   border-radius: 6px;
 
-  background: rgba(20, 25, 34, 0.85);
+  background: rgba(var(--wl-surface-rgb, 20, 25, 34), 0.85);
   backdrop-filter: blur(6px);
 
   color: #ffffff;
@@ -18,5 +18,5 @@
   z-index: 20;
   pointer-events: none;
 
-  border: 1px solid #1e222d;
+  border: 1px solid var(--wl-border, #1e222d);
 }

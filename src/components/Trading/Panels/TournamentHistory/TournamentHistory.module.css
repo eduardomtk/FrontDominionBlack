@@ -11,7 +11,7 @@
 .panel {
   width: 420px;
   max-height: 80vh;
-  background: #0e0e11;
+  background: var(--wl-surface, #0e0e11);
   border-radius: 12px;
   overflow-y: auto;
   padding: 16px;
@@ -32,7 +32,7 @@
 }
 
 .card {
-  background: #16161c;
+  background: var(--wl-raised, #16161c);
   padding: 12px;
   border-radius: 10px;
   margin-bottom: 12px;

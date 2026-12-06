@@ -5,7 +5,7 @@
   height: 100dvh;
   width: 100%;
   overflow: hidden;
-  background: #050a12;
+  background: var(--wl-bg, #050a12);
 }
 
 /* Modos explícitos (desktop fica soberano) */

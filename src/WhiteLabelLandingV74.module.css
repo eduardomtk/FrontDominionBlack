@@ -1,9 +1,9 @@
 /* ===== RESET & BASE ===== */
 .page {
   /* Dominion Black theme */
-  --bg0: #000000;
-  --bg1: #000000;
-  --bg2: #000000;
+  --bg0: var(--wl-bg, #000000);
+  --bg1: var(--wl-bg, #000000);
+  --bg2: var(--wl-bg, #000000);
 
   --text: #ffffff;
   --muted: rgba(255, 255, 255, 0.72);
@@ -40,7 +40,7 @@
   background:
     radial-gradient(ellipse 85% 65% at 50% 18%, rgba(var(--wl-rgb), 0.055) 0%, transparent 75%),
     radial-gradient(ellipse 70% 65% at 50% 82%, rgba(var(--wl-rgb), 0.035) 0%, transparent 78%),
-    linear-gradient(180deg, #010305 0%, #000000 52%, #010305 100%);
+    linear-gradient(180deg, var(--wl-bg, #010305) 0%, var(--wl-bg, #000000) 52%, var(--wl-bg, #010305) 100%);
   pointer-events: none;
   z-index: 0;
 }
@@ -595,7 +595,7 @@
   position: absolute;
   inset: 0;
   height: 320px;
-  background-image: linear-gradient(88deg, #000, rgba(19, 19, 19, 0) 30%, rgba(0, 0, 0, 0) 70%, #000);
+  background-image: linear-gradient(88deg, var(--wl-bg, #000), rgba(var(--wl-surface-rgb, 19, 19, 19), 0) 30%, rgba(0, 0, 0, 0) 70%, var(--wl-bg, #000));
 }
 
 .marquee {
@@ -746,7 +746,7 @@
 /* ===== TRADING SECTION ===== */
 .tradingSection {
   position: relative;
-  background: #000;
+  background: var(--wl-bg, #000);
   border-top: 1px solid rgba(var(--wl-rgb), 0.16);
   border-bottom: 1px solid rgba(var(--wl-rgb), 0.16);
   margin-top: 40px;
@@ -774,7 +774,7 @@
   position: relative;
   z-index: 10;
   padding: 110px 8% 110px;
-  background: #000;
+  background: var(--wl-bg, #000);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -814,7 +814,7 @@
 /* ===== FAQ SECTION ===== */
 .faqSection {
   padding: 120px 0;
-  background: #000;
+  background: var(--wl-bg, #000);
   box-shadow: 0 0 0 100vmax #000;
   clip-path: inset(0 -100vmax);
 }
@@ -874,7 +874,7 @@
 
 /* ===== FOOTER ===== */
 .footer {
-  background: #000;
+  background: var(--wl-bg, #000);
   border-top: 1px solid rgba(var(--wl-rgb), 0.16);
   padding: 80px 0 40px;
   margin-top: 0;
@@ -980,7 +980,7 @@
   .bgImage {
     background:
       radial-gradient(ellipse 95% 48% at 50% 8%, rgba(var(--wl-rgb), 0.045) 0%, transparent 80%),
-      linear-gradient(180deg, #010305 0%, #000000 100%);
+      linear-gradient(180deg, var(--wl-bg, #010305) 0%, var(--wl-bg, #000000) 100%);
   }
 
   .gridOverlay {
@@ -1210,7 +1210,7 @@
 
   .shadowMarquee {
     height: 240px;
-    background-image: linear-gradient(88deg, #000, rgba(19, 19, 19, 0) 22%, rgba(0, 0, 0, 0) 78%, #000);
+    background-image: linear-gradient(88deg, var(--wl-bg, #000), rgba(var(--wl-surface-rgb, 19, 19, 19), 0) 22%, rgba(0, 0, 0, 0) 78%, var(--wl-bg, #000));
   }
 
   .marqueeTrack {

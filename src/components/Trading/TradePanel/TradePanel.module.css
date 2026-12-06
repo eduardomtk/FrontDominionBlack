@@ -11,7 +11,7 @@
 }
 
 .timeframes button {
-  background: #1f2a40;
+  background: var(--wl-raised, #1f2a40);
   border: none;
   color: #d1d4dc;
   padding: 6px 10px;
@@ -32,8 +32,8 @@
 
 .field input,
 .field select {
-  background: #0b1220;
-  border: 1px solid #1f2a40;
+  background: var(--wl-surface, #0b1220);
+  border: 1px solid var(--wl-border, #1f2a40);
   color: #fff;
   padding: 8px;
   border-radius: 6px;

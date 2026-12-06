@@ -2,7 +2,7 @@
   width: 100% !important;
   height: 60px !important;
 
-  background: linear-gradient(180deg, #0b121e 0%, #050812 100%) !important;
+  background: linear-gradient(180deg, var(--wl-surface, #0b121e) 0%, var(--wl-bg, #050812) 100%) !important;
 
   display: flex !important;
   align-items: center !important;
@@ -58,7 +58,7 @@
 }
 
 .addPairBtn {
-  background: rgba(30, 41, 59, 0.45) !important;
+  background: rgba(var(--wl-raised-rgb, 30, 41, 59), 0.45) !important;
   border: 1px solid rgba(0, 192, 118, 0.75) !important;
   color: #00c076 !important;
   width: 28px;
@@ -182,8 +182,8 @@
 }
 
 .btnWithdraw {
-  background: #0066ff !important;
-  color: #fff !important;
+  background: var(--wl-primary, #0066ff) !important;
+  color: var(--wl-on-primary, #fff) !important;
   font-weight: 900;
   border: none;
   padding: 6px 14px;
@@ -191,13 +191,13 @@
   font-size: 10px;
   cursor: pointer;
   transition: all 0.25s ease;
-  box-shadow: 0 0 10px rgba(0, 102, 255, 0.35);
+  box-shadow: 0 0 10px rgba(var(--wl-rgb, 0, 102, 255), 0.35);
   white-space: nowrap;
 }
 
 .btnWithdraw:hover {
   transform: translateY(-3px);
-  box-shadow: 0 5px 18px rgba(0, 102, 255, 0.6);
+  box-shadow: 0 5px 18px rgba(var(--wl-rgb, 0, 102, 255), 0.6);
 }
 
 /* PERFIL */
@@ -275,7 +275,7 @@
    ================================================== */
 
 .pairCard {
-  background: linear-gradient(145deg, #101827, #070b14);
+  background: linear-gradient(145deg, var(--wl-raised, #101827), var(--wl-bg, #070b14));
   color: rgba(226, 232, 240, 0.88);
 
   padding: 8px 12px 8px 12px;
@@ -308,7 +308,7 @@
 
 .pairCard:hover {
   color: #ffffff;
-  background: #0f172a;
+  background: var(--wl-raised, #0f172a);
   border-color: rgba(255, 255, 255, 0.16);
 
   transform: translate(-6px, -3px);
@@ -318,7 +318,7 @@
 }
 
 .pairCard.active {
-  background: #0f172a;
+  background: var(--wl-raised, #0f172a);
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.16);
   box-shadow:
@@ -459,7 +459,7 @@
   height: 7px;
   background: #00c076;
   border-radius: 50%;
-  border: 1px solid #050812;
+  border: 1px solid var(--wl-border, #050812);
 }
 
 /* ==================================================
@@ -487,7 +487,7 @@
 .obDropdown {
   width: 100%;
   background:
-    linear-gradient(180deg, rgba(10, 14, 22, 0.985) 0%, rgba(4, 7, 12, 0.99) 100%);
+    linear-gradient(180deg, rgba(var(--wl-surface-rgb, 10, 14, 22), 0.985) 0%, rgba(var(--wl-bg-rgb, 4, 7, 12), 0.99) 100%);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 10px;
   box-shadow:
@@ -772,7 +772,7 @@
   height: 68px !important;
   padding: 0 10px !important;
   background:
-    linear-gradient(180deg, rgba(8, 10, 14, 0.99) 0%, rgba(3, 5, 8, 0.99) 100%) !important;
+    linear-gradient(180deg, rgba(var(--wl-bg-rgb, 8, 10, 14), 0.99) 0%, rgba(var(--wl-bg-rgb, 3, 5, 8), 0.99) 100%) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.36);
 }
@@ -843,7 +843,7 @@
   height: 38px;
   padding: 4px 22px 4px 10px;
   border-radius: 8px;
-  background: linear-gradient(180deg, #0a0d11 0%, #05070a 100%);
+  background: linear-gradient(180deg, var(--wl-bg, #0a0d11) 0%, var(--wl-bg, #05070a) 100%);
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.02),
@@ -958,7 +958,7 @@
 
 :global(#trading-root[data-layout-mode="mobile-portrait"]) .obDropdown {
   background:
-    linear-gradient(180deg, rgba(8, 10, 14, 0.995) 0%, rgba(3, 5, 8, 0.995) 100%);
+    linear-gradient(180deg, rgba(var(--wl-bg-rgb, 8, 10, 14), 0.995) 0%, rgba(var(--wl-bg-rgb, 3, 5, 8), 0.995) 100%);
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow:
     0 20px 46px rgba(0, 0, 0, 0.74),
@@ -985,7 +985,7 @@
     height: 68px !important;
     padding: 0 10px !important;
     background:
-      linear-gradient(180deg, rgba(8, 10, 14, 0.99) 0%, rgba(3, 5, 8, 0.99) 100%) !important;
+      linear-gradient(180deg, rgba(var(--wl-bg-rgb, 8, 10, 14), 0.99) 0%, rgba(var(--wl-bg-rgb, 3, 5, 8), 0.99) 100%) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.36);
   }
@@ -1044,7 +1044,7 @@
     height: 38px;
     padding: 4px 22px 4px 10px;
     border-radius: 8px;
-    background: linear-gradient(180deg, #0a0d11 0%, #05070a 100%);
+    background: linear-gradient(180deg, var(--wl-bg, #0a0d11) 0%, var(--wl-bg, #05070a) 100%);
     border: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.02),
@@ -1149,7 +1149,7 @@
 
   .obDropdown {
     background:
-      linear-gradient(180deg, rgba(8, 10, 14, 0.995) 0%, rgba(3, 5, 8, 0.995) 100%);
+      linear-gradient(180deg, rgba(var(--wl-bg-rgb, 8, 10, 14), 0.995) 0%, rgba(var(--wl-bg-rgb, 3, 5, 8), 0.995) 100%);
     border: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow:
       0 20px 46px rgba(0, 0, 0, 0.74),

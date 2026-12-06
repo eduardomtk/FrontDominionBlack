@@ -44,7 +44,7 @@
 }
 
 .timer {
-  background: rgba(20, 20, 20, 0.85);
+  background: rgba(var(--wl-surface-rgb, 20, 20, 20), 0.85);
   display: flex;
   align-items: center;
   justify-content: center;

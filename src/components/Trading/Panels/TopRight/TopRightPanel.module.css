@@ -39,7 +39,7 @@
 .timeframeSelector {
     display: flex;
     gap: 8px;
-    background-color: #1e2126;
+    background-color: var(--wl-raised, #1e2126);
     padding: 5px;
     border-radius: 6px;
 }
@@ -55,14 +55,14 @@
 }
 
 .activeTime {
-    background-color: #34373d;
+    background-color: var(--wl-border, #34373d);
     color: #37b778 !important;
     border-radius: 4px;
 }
 
 .inputGroupCentralized {
-    background-color: #1e2126;
-    border: 1px solid #3c4048;
+    background-color: var(--wl-raised, #1e2126);
+    border: 1px solid var(--wl-border, #3c4048);
     border-radius: 8px;
     padding: 15px;
     display: flex;
@@ -83,8 +83,8 @@
 }
 
 .payoutHighlightCard {
-    background: linear-gradient(180deg, #2a2d34 0%, #1e2126 100%);
-    border: 1px solid #3c4048;
+    background: linear-gradient(180deg, #2a2d34 0%, var(--wl-raised, #1e2126) 100%);
+    border: 1px solid var(--wl-border, #3c4048);
     border-radius: 8px;
     padding: 15px;
     text-align: center;
@@ -108,8 +108,8 @@
 .btnCall { background-color: #37b778; color: #1e2126; }
 .btnPut { background-color: #e74c3c; color: #fff; }
 
-.historySection { margin-top: 20px; border-top: 1px solid #3c4048; padding-top: 15px; }
+.historySection { margin-top: 20px; border-top: 1px solid var(--wl-border, #3c4048); padding-top: 15px; }
 .historyHeader { font-size: 0.85em; color: #aaaaaa; margin-bottom: 10px; font-weight: bold; }
-.historyItem { background-color: #1e2126; padding: 12px; border-radius: 6px; display: flex; justify-content: space-between; margin-bottom: 8px; }
+.historyItem { background-color: var(--wl-raised, #1e2126); padding: 12px; border-radius: 6px; display: flex; justify-content: space-between; margin-bottom: 8px; }
 .winValue { color: #37b778; font-weight: bold; }
 .lossValue { color: #e74c3c; font-weight: bold; }

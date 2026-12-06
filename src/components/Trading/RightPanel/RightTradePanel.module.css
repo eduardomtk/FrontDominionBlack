@@ -1,8 +1,8 @@
 .panel {
   background: linear-gradient(
     180deg,
-    rgba(7, 11, 20, 0.88) 0%,
-    rgba(5, 8, 18, 0.84) 100%
+    rgba(var(--wl-surface-rgb, 7, 11, 20), 0.88) 0%,
+    rgba(var(--wl-bg-rgb, 5, 8, 18), 0.84) 100%
   );
   backdrop-filter: blur(14px);
   border-left: 1px solid rgba(255, 255, 255, 0.07);
@@ -41,7 +41,7 @@
 
 .timeBtn {
   flex: 1;
-  background: rgba(7, 11, 20, 0.55);
+  background: rgba(var(--wl-surface-rgb, 7, 11, 20), 0.55);
   border: 1px solid rgba(255, 255, 255, 0.07);
   color: #94a3b8;
   padding: 8px 0;
@@ -60,7 +60,7 @@
 }
 
 .inputWrapper {
-  background: rgba(5, 8, 18, 0.55);
+  background: rgba(var(--wl-bg-rgb, 5, 8, 18), 0.55);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 6px;
   display: flex;
@@ -210,8 +210,8 @@
     border-top: 1px solid rgba(255, 255, 255, 0.06);
     background: linear-gradient(
       180deg,
-      rgba(8, 12, 21, 0.985) 0%,
-      rgba(5, 8, 18, 0.985) 100%
+      rgba(var(--wl-surface-rgb, 8, 12, 21), 0.985) 0%,
+      rgba(var(--wl-bg-rgb, 5, 8, 18), 0.985) 100%
     );
     backdrop-filter: blur(12px);
   }

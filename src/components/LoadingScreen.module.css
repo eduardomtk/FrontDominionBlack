@@ -4,7 +4,7 @@
   width: 100vw !important;
   height: 100vh !important;
   z-index: 2147483647 !important;
-  background: #000 !important;
+  background: var(--wl-bg, #000) !important;
   display: grid !important;
   place-items: center !important;
   isolation: isolate !important;
@@ -80,7 +80,7 @@
   width: 0.68em;
   height: 0.68em;
 
-  background: #000;
+  background: var(--wl-bg, #000);
   clip-path: polygon(0% 0%, 100% 0%, 0% 100%);
 
   z-index: 3;
@@ -98,7 +98,7 @@
   width: 0.14em;
   height: 0.14em;
 
-  background: #000;
+  background: var(--wl-bg, #000);
   border-radius: 0.07em;
   opacity: 0.86;
 
@@ -176,7 +176,7 @@
   border-radius: 50%;
   box-shadow: 0 0 5px currentColor;
 }
-.blue { background: #00d4ff; color: #00d4ff; }
+.blue { background: var(--wl-accent, #00d4ff); color: var(--wl-accent, #00d4ff); }
 .red { background: #ff0000; color: #ff0000; }
 .green { background: #00ff44; color: #00ff44; }
 

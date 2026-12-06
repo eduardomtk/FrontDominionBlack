@@ -15,19 +15,19 @@
 :global(html),
 :global(body),
 :global(#root) {
-  background: #000 !important;
+  background: var(--wl-bg, #000) !important;
 }
 
 .pageWrap {
   min-height: 100vh;
-  background: #000 !important;
+  background: var(--wl-bg, #000) !important;
   background-image: none !important;
 }
 
 .authStage {
   position: relative;
   isolation: isolate;
-  background: #000;
+  background: var(--wl-bg, #000);
 }
 
 .authBackdrop {
@@ -35,7 +35,7 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: #000;
+  background: var(--wl-bg, #000);
   background-image: none !important;
 }
 
@@ -120,7 +120,7 @@
   top: -0.055em;
   width: 0.68em;
   height: 0.68em;
-  background: linear-gradient(180deg, #0b121e 0%, #050812 100%);
+  background: linear-gradient(180deg, var(--wl-surface, #0b121e) 0%, var(--wl-bg, #050812) 100%);
   clip-path: polygon(0% 0%, 100% 0%, 0% 100%);
   z-index: 3;
   pointer-events: none;
@@ -133,7 +133,7 @@
   top: 0.15em;
   width: 0.14em;
   height: 0.14em;
-  background: linear-gradient(180deg, #0b121e 0%, #050812 100%);
+  background: linear-gradient(180deg, var(--wl-surface, #0b121e) 0%, var(--wl-bg, #050812) 100%);
   border-radius: 0.07em;
   opacity: 0.86;
   z-index: 3;
@@ -164,7 +164,7 @@
   transform: translateX(-52%);
   width: 0.28em;
   height: 0.12em;
-  background: linear-gradient(180deg, #0b121e 0%, #050812 100%);
+  background: linear-gradient(180deg, var(--wl-surface, #0b121e) 0%, var(--wl-bg, #050812) 100%);
   border-radius: 0.06em;
   box-shadow:
     0 0 0 0.3px rgba(0, 0, 0, 0.35),
@@ -283,7 +283,7 @@
   box-shadow: 0 0 0.18em currentColor;
 }
 
-.dominionBlue { background: #00d4ff; color: #00d4ff; }
+.dominionBlue { background: var(--wl-accent, #00d4ff); color: var(--wl-accent, #00d4ff); }
 .dominionRed { background: #ff0000; color: #ff0000; }
 .dominionGreen { background: #00ff44; color: #00ff44; }
 
@@ -366,7 +366,7 @@
   content: "";
   height: 1px;
   width: 100%;
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(var(--wl-raised-rgb, 30, 41, 59), 0.9);
   position: absolute;
   inset: 50% 0 auto 0;
   transform: translateY(-50%);
@@ -378,7 +378,7 @@
   color: rgba(157, 181, 255, 0.85);
   font-size: 12px;
   font-weight: 800;
-  background: rgba(9, 14, 24, 0.85);
+  background: rgba(var(--wl-surface-rgb, 9, 14, 24), 0.85);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 999px;
 }
@@ -421,7 +421,7 @@
   border-radius: 10px;
   border: 1px solid rgba(30, 41, 59, 0.9);
   outline: none;
-  background: rgba(11, 28, 58, 0.55);
+  background: rgba(var(--wl-raised-rgb, 11, 28, 58), 0.55);
   color: #ffffff;
   color-scheme: dark;
   -webkit-appearance: none;
@@ -438,14 +438,14 @@
 }
 
 .field select option:checked {
-  background: #0f172a;
+  background: var(--wl-raised, #0f172a);
   color: #ffffff;
 }
 
 .field input:focus,
 .field select:focus {
-  border-color: rgba(59, 130, 246, 0.9);
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+  border-color: rgba(var(--wl-rgb, 59, 130, 246), 0.9);
+  box-shadow: 0 0 0 4px rgba(var(--wl-rgb, 59, 130, 246), 0.12);
 }
 
 .passwordWrap {
@@ -481,7 +481,7 @@
 
 .eyeBtn:hover {
   background: rgba(0, 0, 0, 0.26);
-  border-color: rgba(96, 165, 250, 0.35);
+  border-color: rgba(var(--wl-rgb, 96, 165, 250), 0.35);
 }
 
 .eyeBtn:active {
@@ -515,7 +515,7 @@
   background: transparent;
   border: none;
   padding: 0;
-  color: #60a5fa;
+  color: var(--wl-accent, #60a5fa);
   cursor: pointer;
   font-size: 12px;
   font-weight: 700;
@@ -533,7 +533,7 @@
   height: 44px;
   border-radius: 12px;
   border: none;
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  background: linear-gradient(135deg, var(--wl-primary, #3b82f6), var(--wl-primary, #2563eb));
   color: #ffffff;
   font-weight: 800;
   cursor: pointer;
@@ -564,7 +564,7 @@
 }
 
 .bottomLink {
-  color: #60a5fa;
+  color: var(--wl-accent, #60a5fa);
   text-decoration: none;
   font-weight: 700;
 }
@@ -611,7 +611,7 @@
   border-radius: 10px;
   border: 1px solid rgba(30, 41, 59, 0.9);
   outline: none;
-  background: rgba(11, 28, 58, 0.55);
+  background: rgba(var(--wl-raised-rgb, 11, 28, 58), 0.55);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -622,8 +622,8 @@
 }
 
 .customSelectTrigger:focus {
-  border-color: rgba(59, 130, 246, 0.9);
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+  border-color: rgba(var(--wl-rgb, 59, 130, 246), 0.9);
+  box-shadow: 0 0 0 4px rgba(var(--wl-rgb, 59, 130, 246), 0.12);
 }
 
 .customSelectValue {
@@ -693,11 +693,11 @@
 }
 
 .customSelectOption:hover {
-  background: rgba(59, 130, 246, 0.14);
+  background: rgba(var(--wl-rgb, 59, 130, 246), 0.14);
 }
 
 .customSelectOptionActive {
-  background: rgba(96, 165, 250, 0.28);
+  background: rgba(var(--wl-rgb, 96, 165, 250), 0.28);
   color: #ffffff;
 }
 

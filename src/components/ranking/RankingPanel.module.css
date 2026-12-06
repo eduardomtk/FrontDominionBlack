@@ -15,8 +15,8 @@
 
   background: linear-gradient(
     180deg,
-    rgba(7, 11, 20, 0.92) 0%,
-    rgba(5, 8, 18, 0.90) 100%
+    rgba(var(--wl-surface-rgb, 7, 11, 20), 0.92) 0%,
+    rgba(var(--wl-bg-rgb, 5, 8, 18), 0.90) 100%
   );
 
   backdrop-filter: blur(14px); /* ✅ igual TradeHistory */

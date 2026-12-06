@@ -16,7 +16,7 @@
   width: 900px;
   max-width: 95vw;
   max-height: 90vh;
-  background: #0b0f1a;
+  background: var(--wl-surface, #0b0f1a);
   border-radius: 14px;
   overflow: hidden;
   display: flex;
@@ -63,7 +63,7 @@
 /* ================= CARD ================= */
 .card {
   position: relative;
-  background: #0f1629;
+  background: var(--wl-surface, #0f1629);
   border-radius: 12px;
   padding: 38px 14px 14px;
   border: 1px solid rgba(255, 255, 255, 0.05);
@@ -102,8 +102,8 @@
 }
 
 .upcoming {
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
+  background: rgba(var(--wl-rgb, 59, 130, 246), 0.15);
+  color: var(--wl-accent, #60a5fa);
 }
 
 .finished {
@@ -159,7 +159,7 @@
 }
 
 .historyBtn {
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  background: linear-gradient(135deg, var(--wl-primary, #2563eb), var(--wl-primary, #1d4ed8));
   border: none;
   color: #ffffff;
   padding: 8px 14px;

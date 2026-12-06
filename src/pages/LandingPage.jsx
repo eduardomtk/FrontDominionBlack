@@ -1,4 +1,5 @@
-import {TenantMark,tenantTheme,tenantCopy} from "../TenantBrandV75.jsx";
+import {TenantMark,tenantTheme} from "../TenantBrandV75.jsx";
+import {landingText} from "../landingCopyV116.mjs";
 import {validImage} from "../brandV74.mjs";
 import { Link } from "react-router-dom";
 import styles from "./LandingPage.module.css";
@@ -10,8 +11,7 @@ import BrandLogo from "../components/BrandLogo/BrandLogo.jsx";
 
 export default function LandingPage({whiteLabel=null,domain=""}={}) {
   const { t:originalT, i18n } = useTranslation(["common", "landing"]);
-  const copy=useMemo(()=>whiteLabel?tenantCopy(whiteLabel):null,[whiteLabel]);
-  const t=whiteLabel?(key=>copy[key]??String(originalT(key)).replaceAll("Dominion Black",whiteLabel.name).replaceAll("dominionblack.com",domain)):originalT;
+  const t=whiteLabel?(key=>landingText(key,originalT,whiteLabel,domain,i18n.language)):originalT;
   const Mark=whiteLabel?TenantMark:BrandLogo;
   const [openFaq, setOpenFaq] = useState(null);
 
@@ -216,7 +216,7 @@ export default function LandingPage({whiteLabel=null,domain=""}={}) {
         <section className={styles.reviewsSection}>
           <h2 className={styles.sectionTitle}>{t("landing:reviews.title")}</h2>
           <div className={styles.reviewsGrid}>
-            {whiteLabel ? (whiteLabel.content?.reviews?.length ? whiteLabel.content.reviews.map((r,i)=><div key={i} className={styles.reviewCard}><div className={styles.reviewHeader}>{validImage(whiteLabel.assets?.['review'+(r.slot+1)])&&<img className={styles.avatarImg} src={whiteLabel.assets['review'+(r.slot+1)]} alt={r.name} loading="lazy"/>}<div><div className={styles.reviewName}>{r.name}</div><div className={styles.reviewDate}>{r.date}</div><div className={styles.stars}>{'★'.repeat(r.stars)}</div></div></div><p>{r.text}</p></div>) : <p>Nenhuma avaliação publicada.</p>) : <>
+            {whiteLabel ? (whiteLabel.content?.reviews?.length ? whiteLabel.content.reviews.map((r,i)=><div key={i} className={styles.reviewCard}><div className={styles.reviewHeader}>{validImage(whiteLabel.assets?.['review'+(r.slot+1)])&&<img className={styles.avatarImg} src={whiteLabel.assets['review'+(r.slot+1)]} alt={r.name} loading="lazy"/>}<div><div className={styles.reviewName}>{r.name}</div><div className={styles.reviewDate}>{r.date}</div><div className={styles.stars}>{'★'.repeat(r.stars)}</div></div></div><p>{r.text}</p></div>) : <div className={styles.reviewCard} style={{gridColumn:"1 / -1"}}><p>{t("landing:reviews.empty")}</p></div>) : <>
             <div className={styles.reviewCard}>
               <div className={styles.reviewHeader}>
                 <img
@@ -334,7 +334,7 @@ export default function LandingPage({whiteLabel=null,domain=""}={}) {
                           <strong>{whiteLabel?"—":"+50"}</strong>
                           <br />
                           <span className={styles.greenText}>
-                            <strong>{whiteLabel?"ATIVOS":"ATIVOS"}</strong>
+                            <strong>{whiteLabel?t('landing:assets.count'):'ATIVOS'}</strong>
                           </span>
                         </h2>
                       </div>

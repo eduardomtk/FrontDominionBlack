@@ -3,9 +3,9 @@
   --tp-sidebar-w: 64px;
   --tp-footer-h: 28px;
 
-  --tp-green-premium: rgba(120, 255, 170, 0.96);
-  --tp-green-premium-soft: rgba(120, 255, 170, 0.82);
-  --tp-green-premium-glow: rgba(120, 255, 170, 0.22);
+  --tp-green-premium: rgba(var(--wl-rgb, 120, 255, 170), 0.96);
+  --tp-green-premium-soft: rgba(var(--wl-rgb, 120, 255, 170), 0.82);
+  --tp-green-premium-glow: rgba(var(--wl-rgb, 120, 255, 170), 0.22);
 }
 
 /* =========================================================

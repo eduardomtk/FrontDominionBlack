@@ -1,7 +1,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: #060a12;
+  background: var(--wl-bg, #060a12);
   display: flex;
   justify-content: center;
   align-items: center;

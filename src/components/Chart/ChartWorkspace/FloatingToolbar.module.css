@@ -12,7 +12,7 @@
 .iconBtn {
   width: 36px;
   height: 36px;
-  background: rgba(20, 25, 34, 0.85);
+  background: rgba(var(--wl-surface-rgb, 20, 25, 34), 0.85);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 9px;
   display: flex;
@@ -24,7 +24,7 @@
 }
 
 .iconBtn:hover {
-  background: rgba(35, 40, 52, 0.95);
+  background: rgba(var(--wl-raised-rgb, 35, 40, 52), 0.95);
   color: #ffffff;
 }
 

@@ -3,7 +3,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 14px 24px;
-  background: linear-gradient(180deg, #0f172a, #020617);
+  background: linear-gradient(180deg, var(--wl-raised, #0f172a), var(--wl-bg, #020617));
   border-bottom: 1px solid rgba(255,255,255,0.05);
 }
 

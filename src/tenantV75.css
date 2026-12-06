@@ -1,5 +1,5 @@
 /* Scoped to the white-label branch: original CSS remains untouched. */
-body:has(.wl75-shared),body:has(.wl75-auth){margin:0;background:#000;overflow-x:hidden}
+body:has(.wl75-shared),body:has(.wl75-auth){margin:0;background:var(--wl-bg, #000);overflow-x:hidden}
 .wl75-shared,.wl75-shared *,.wl75-auth,.wl75-auth *{box-sizing:border-box}
 .wl75-shared .wl74-brand{font-family:inherit}
 .wl75-shared section[id]{scroll-margin-top:100px}
@@ -9,4 +9,9 @@ body:has(.wl75-shared),body:has(.wl75-auth){margin:0;background:#000;overflow-x:
 .wl75-auth [class*="field"] input:focus{border-color:var(--wl-primary);box-shadow:0 0 0 4px rgba(var(--wl-rgb),.14)}
 .wl75-reference{display:block;color:#bbb;font-size:11px;text-align:center;margin-top:12px;position:relative;z-index:2}
 .wl75-shared [class*="heroImageWrapper"]{min-width:0}
-.wl75-shared [class*="tradeStage"]{background-image:none}
+.wl75-shared [class*="tradeStage"]{background-image:initial}
+
+/* Only the resolved white-label root receives these tokens. */
+html[data-wl-theme="v116"] .wl75-shared,html[data-wl-theme="v116"] .wl75-auth,html[data-wl-theme="v116"] .wl80-trade{color:var(--wl-text);background-color:var(--wl-bg)}
+html[data-wl-theme="v116"] .wl75-shared [class*="greenText"]{color:var(--wl-accent)}
+html[data-wl-theme="v116"] .wl75-shared [class*="reviewCard"],html[data-wl-theme="v116"] .wl75-shared [class*="featureCard"],html[data-wl-theme="v116"] .wl75-shared [class*="stepCard"]{background-color:var(--wl-surface);border-color:var(--wl-border)}
