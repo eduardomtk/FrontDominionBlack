@@ -536,7 +536,7 @@ export default function ProfileModal({
     (emailConfirmed ? 1 : 0) + (hasFilledPersonalData ? 1 : 0) + (identityVerified ? 1 : 0);
   const remainingCount = Math.max(0, 3 - completedCount);
   const cpfLocked = Boolean(profile?.cpf && String(profile.cpf).trim().length > 0);
-  const birthLocked = Boolean(tenantProfile || profile?.birth_date);
+  const birthLocked = Boolean(profile?.birth_date && String(profile.birth_date).trim().length > 0);
 
   const tenantKycCommand=tenantProfile?.kycCommand;
   const fetchLatestKyc = useCallback(async (uid) => {
