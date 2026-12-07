@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {resolveSharedLegal} from "../src/legal/resolveSharedLegalV168.mjs";
+import {legalMasterV168} from "../src/legal/legalMasterV168.mjs";
+const kinds=["terms","privacy","aml","execution"];
+const fixture=()=>{const doc={status:"approved",approvalRef:"fixture-only",sourceRevision:1,blocks:[{type:"paragraph",text:"{{brand}} / {{operator}} / {{domain}}"}]};return {releases:{r1:{status:"approved",approvalRef:"fixture-only",revision:1,sourceLocale:"en-US",documents:Object.fromEntries(kinds.map(k=>[k,{"en-US":doc,"vi-VN":doc}]))}},bindings:{"test.example":{status:"verified",approvalRef:"fixture-only",releaseId:"r1",brand:"Example",operator:"Test operator",registration:"test",address:"test address",jurisdiction:"test",support:"support@test.example"}}};};
+test("all four shared document types resolve to the correct operator",()=>{const c=fixture();for(const k of kinds){const d=resolveSharedLegal(c,k,"vi-VN","test.example","Example");assert.equal(d.locale,"vi-VN");assert.equal(d.blocks[0].text,"Example / Test operator / test.example");}});
+test("missing translation is explicitly marked by source locale",()=>{assert.equal(resolveSharedLegal(fixture(),"terms","fr-FR","test.example","Example").locale,"en-US");});
+test("reject unknown or mismatched operator and draft bindings",()=>{const c=fixture();assert.equal(resolveSharedLegal(c,"terms","en-US","other.example","Example"),null);assert.equal(resolveSharedLegal(c,"terms","en-US","test.example","Other"),null);c.bindings["test.example"].status="draft";assert.equal(resolveSharedLegal(c,"terms","en-US","test.example","Example"),null);});
+test("unreviewed or incomplete releases never render",()=>{const c=fixture();c.releases.r1.documents.aml["en-US"].status="draft";assert.equal(resolveSharedLegal(c,"terms","en-US","test.example","Example"),null);});
+test("unresolved placeholders do not render",()=>{const c=fixture();c.releases.r1.documents.terms["en-US"].blocks[0].text="{{unknown}}";assert.equal(resolveSharedLegal(c,"terms","en-US","test.example","Example"),null);});
+test("no implicit inheritance for unknown domain",()=>{assert.equal(resolveSharedLegal(legalMasterV168,"terms","en-US","unknown.example","Unknown"),null);});
