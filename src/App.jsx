@@ -88,6 +88,11 @@ function AffiliateRefCapture() {
 // Guards
 // ===================================
 
+function TradeRoomRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{pathname:"/traderoom",search,hash}} replace />;
+}
+
 function ProtectedRoute({ children }) {
   const { loading, isAuthenticated } = useTradingAuth();
   if (loading) return null;
@@ -97,7 +102,7 @@ function ProtectedRoute({ children }) {
 function PublicOnlyRoute({ children }) {
   const { loading, isAuthenticated } = useTradingAuth();
   if (loading) return null;
-  return isAuthenticated ? <Navigate to="/trade" replace /> : children;
+  return isAuthenticated ? <Navigate to="/traderoom" replace /> : children;
 }
 
 function AdminGuard({ children }) {
@@ -238,7 +243,7 @@ export default function App() {
 
             {/* ===== TRADING ===== */}
             <Route
-              path="/trade"
+              path="/traderoom"
               element={
                 <ProtectedRoute>
                   <TradingPage />
@@ -246,7 +251,8 @@ export default function App() {
               }
             />
 
-            <Route path="/dashboard" element={<Navigate to="/trade" replace />} />
+            <Route path="/trade" element={<TradeRoomRedirect />} />
+            <Route path="/dashboard" element={<TradeRoomRedirect />} />
 
             {/* =================================== */}
             {/* ===== PORTAL AFILIADOS ===== */}

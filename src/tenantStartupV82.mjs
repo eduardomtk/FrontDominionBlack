@@ -7,4 +7,4 @@ export function startupReady(s,a,d){return confirmedDemo(s,a,d)&&realWallet(a,d)
 export function accountPref(storage,domain,id){try{return (storage??window.localStorage).getItem('wl82-account:'+domain+':'+id)==='REAL'?'REAL':'DEMO';}catch{return 'DEMO';}}
 export function saveAccountPref(storage,domain,id,type){if(!['REAL','DEMO'].includes(type))return;try{(storage??window.localStorage).setItem('wl82-account:'+domain+':'+id,type);}catch{}}
 export const profileTab=t=>['perfil','dados','seguranca'].includes(t)?t:'perfil';
-export const protectedPath=path=>['/trade','/deposit','/withdraw','/history','/wallet','/support','/profile','/account'].includes(path);
+export const protectedPath=path=>['/traderoom','/trade','/deposit','/withdraw','/history','/wallet','/support','/profile','/account'].includes(path);

@@ -2,6 +2,11 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import {allowLegacy, resolveDraft} from './domainGateV67.mjs';
 import {previewDomain, applyPreviewMetadata} from './whiteLabelV71.mjs';
+// Canonical customer trading URL. Preserve OAuth query/hash and history state.
+const initialPath=window.location.pathname;
+if (/^\/(?:trade|traderoom)\/?$/i.test(initialPath)&&initialPath!=='/traderoom') {
+  window.history.replaceState(window.history.state,'','/traderoom'+window.location.search+window.location.hash);
+}
 const host=window.location.hostname;
 const env=import.meta.env;
 const localPreview=previewDomain({hostname:host,search:window.location.search,dev:env.DEV});

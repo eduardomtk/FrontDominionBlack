@@ -73,7 +73,7 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
       setMsg("E-mail confirmado com sucesso!");
 
       redirectTimer = setTimeout(() => {
-        navigate("/trade", { replace: true });
+        navigate("/traderoom", { replace: true });
       }, 1200);
     })();
 
@@ -157,7 +157,7 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
           <button
             type="button"
             style={currentBtnStyle}
-            onClick={() => navigate("/trade", { replace: true })}
+            onClick={() => navigate("/traderoom", { replace: true })}
           >
             Ir para o Trade
           </button>
