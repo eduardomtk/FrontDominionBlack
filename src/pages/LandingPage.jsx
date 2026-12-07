@@ -208,7 +208,7 @@ export default function LandingPage({whiteLabel=null,domain=""}={}) {
               loading="eager"
             />
             <div className={styles.heroHands} aria-hidden="true" />
-            {whiteLabel&&!validImage(whiteLabel.assets?.hero)&&<small className="wl75-reference">Imagem de referência da interface.</small>}
+            {whiteLabel&&!validImage(whiteLabel.assets?.hero)&&<small className="wl75-reference">{originalT("uiV165:reference_image")}</small>}
           </div>
         </section>
 

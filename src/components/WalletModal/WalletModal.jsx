@@ -886,7 +886,7 @@ export default function WalletModal({
         if(pixView.current?.scope!==scope||pixView.current?.session!==session||!pixView.current?.isOpen||pixView.current?.tab!=="deposit")return;
         setTenantPixStatus({scope,session,value:freshStatus});
         setTenantPixStatusError("");
-        if(!productionReady(freshStatus))throw Error(freshStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "O e-mail cadastrado precisa de revisão. Se o endereço estiver incorreto, solicite a correção ao suporte." : "Pix temporariamente indisponível. Tente novamente.");
+        if(!productionReady(freshStatus))throw Error(freshStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? t("uiV165:pix_review_email") : "Pix temporariamente indisponível. Tente novamente.");
         const selectedOffer=hasPromo?promoMeta:null;
         if(hasPromo&&(!promoApplied||selectedOffer?.redemption_enabled!==true||selectedOffer.deposit_amount!==depositNumber||freshStatus.bonus_enabled!==true))throw Error("Confira o código promocional e o valor do depósito.");
         const key=productionRequestKey(scope,depositNumber,undefined,undefined,selectedOffer);
@@ -2496,8 +2496,8 @@ try { window.focus(); window.print(); } catch (e) {}
             </button>
           </div>
           <div className={`${styles.body} ${bodyScrollOn ? styles.bodyScroll : ""}`}>
-            {tenantWallet?.walletStatus && <p role="status" style={{padding:"8px 16px"}}>Não foi possível atualizar o saldo. Exibindo o último valor confirmado.</p>}
-            {tenantWallet && tab === "history" && historyKindKey === "ops" && accountType === "DEMO" && <p role="note" style={{padding:"8px 16px",color:"#b8c5d5"}}>Até 500 operações da conta demo no período selecionado.</p>}
+            {tenantWallet?.walletStatus && <p role="status" style={{padding:"8px 16px"}}>{t("uiV165:balance_stale")}</p>}
+            {tenantWallet && tab === "history" && historyKindKey === "ops" && accountType === "DEMO" && <p role="note" style={{padding:"8px 16px",color:"#b8c5d5"}}>{t("uiV165:demo_history_limits")}</p>}
             {/* DEPÓSITO */}
             {tab === "deposit" && (
               <div className={styles.depositWrap}>
@@ -2532,15 +2532,15 @@ try { window.focus(); window.print(); } catch (e) {}
                           <div className={styles.methodInfo}>
                             <div className={styles.methodSub}>
                               <div>{depositLimits ? `Pix mínimo: ${moneyText(minPixBrl,"BRL")} · máximo: ${maxPixBrl===null?"não definido":moneyText(maxPixBrl,"BRL")}` : tenantWallet ? "Limites indisponíveis. Tente novamente." : `Pix mínimo inicial: ${moneyText(MIN_DEPOSIT_BRL,"BRL")}`}</div>
-                              {accountCurrency!=="BRL" && <div>Limites em BRL verificados após a conversão pelo servidor.</div>}
+                              {accountCurrency!=="BRL" && <div>{t("uiV165:brl_limits")}</div>}
                               <div>{t("wallet:deposit.processing_time")}</div>
                             </div>
                           </div>
                         </div>
                         {tenantWallet && !tenantPixStatusBusy && !pixProductionReady && (tenantPixStatusError || currentPixStatus) && (
                           <div role="status" style={{marginBottom:8,fontSize:12,color:"#b8c5d5"}}>
-                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "O e-mail cadastrado precisa de revisão. Se o endereço estiver incorreto, solicite a correção ao suporte." : "Pix temporariamente indisponível."}{" "}
-                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" && <button type="button" className={styles.supportLink} onClick={()=>window.dispatchEvent(new CustomEvent("tradepro:overlay-open",{detail:{id:"support"}}))}>Abrir suporte</button>}{" "}<button type="button" className={styles.supportLink} disabled={depositBusy} onClick={refreshTenantPixStatus}>{t("uiV165:retry")}</button>
+                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "O e-mail cadastrado precisa de revisão. Se o endereço estiver incorreto, solicite a correção ao suporte." : t("uiV165:pix_unavailable")}{" "}
+                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" && <button type="button" className={styles.supportLink} onClick={()=>window.dispatchEvent(new CustomEvent("tradepro:overlay-open",{detail:{id:"support"}}))}>{t("uiV165:open_support")}</button>}{" "}<button type="button" className={styles.supportLink} disabled={depositBusy} onClick={refreshTenantPixStatus}>{t("uiV165:retry")}</button>
                           </div>
                         )}
                         <div className={styles.valueRow}>

@@ -96,9 +96,9 @@ export default function ForgotPasswordPageView({ auth, brand = null, setLocale, 
             </div>
 
             <div className={styles.supportBox}>
-              <div className={styles.supportTitle}>Não lembra o e-mail?</div>
+              <div className={styles.supportTitle}>{t("uiV165:forgot_email_title")}</div>
               <div className={styles.supportText}>
-                Se preferir, entre em contato com o suporte e nós ajudaremos você a recuperar o acesso.
+                {t("uiV165:forgot_email_body")}
               </div>
               <a
                 className={styles.supportLink}

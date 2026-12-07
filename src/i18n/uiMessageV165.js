@@ -41,6 +41,7 @@ const patterns=[
  [/use no minimo 12 caracteres|use pelo menos 12 caracteres/,"password_bounds"],
  [/cadastro em andamento/,"signup_busy"],
  [/confirme a maioridade|aceite os termos para continuar/,"adult_terms"],
+ [/password should be at least/,"resetPassword:messages.password_min_length"],
  [/token has expired|invalid or expired|link invalido|link expirado/,"invalid_link"],
  [/too many requests|email rate limit exceeded|muitas tentativas|limite de envio atingido/,"rate_limit"],
  [/network|failed to fetch|falha de conexao|load failed|aborterror|timeout/,"network_error"]

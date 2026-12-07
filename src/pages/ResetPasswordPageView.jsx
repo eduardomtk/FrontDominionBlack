@@ -112,9 +112,9 @@ export default function ResetPasswordPageView({ auth, brand = null, setLocale, t
               </div>
 
               <div className={styles.supportBox}>
-                <div className={styles.supportTitle}>Não encontrou sua conta?</div>
+                <div className={styles.supportTitle}>{t("uiV165:reset_email_title")}</div>
                 <div className={styles.supportText}>
-                  Se você não lembrar o e-mail cadastrado, entre em contato com o suporte:
+                  {t("uiV165:reset_email_body")}
                 </div>
                 <a
                   className={styles.supportLink}
@@ -167,9 +167,9 @@ export default function ResetPasswordPageView({ auth, brand = null, setLocale, t
               </div>
 
               <div className={styles.supportBox}>
-                <div className={styles.supportTitle}>Não encontrou sua conta?</div>
+                <div className={styles.supportTitle}>{t("uiV165:reset_email_title")}</div>
                 <div className={styles.supportText}>
-                  Se você não lembrar o e-mail cadastrado, entre em contato com o suporte:
+                  {t("uiV165:reset_email_body")}
                 </div>
                 <a
                   className={styles.supportLink}

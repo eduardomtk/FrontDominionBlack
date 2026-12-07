@@ -3,6 +3,7 @@ import { mergeLocaleBundles } from "./_locales26";
 
 import { uiV165Bundle } from "./uiV165";
 import { alertsV165Bundle } from "./alertsV165";
+import { customerLabelsV165Bundle } from "./customerLabelsV165";
 import { commonBundle } from "./common";
 import { registerBundle } from "./register";
 import { loginBundle } from "./login";
@@ -34,6 +35,7 @@ export const coreBundle = mergeLocaleBundles(
   commonBundle,
   uiV165Bundle,
   alertsV165Bundle,
+  customerLabelsV165Bundle,
   registerBundle,
   loginBundle,
   landingBundle,
