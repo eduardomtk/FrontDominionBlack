@@ -117,7 +117,7 @@ export default function LoginPageView({ auth, brand = null, setLocale, track = n
   async function handleGoogle() {
     try {
       setGoogleBusy(true);
-      const { error } = await signInWithGoogle();
+      const { error } = await (brand ? signInWithGoogle({purpose:"login",remember}) : signInWithGoogle());
       if (error) {
         alert(supabaseErrorToUserMessage(error, getLocale()) || t("login:google_error"));
       }
