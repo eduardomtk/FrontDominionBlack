@@ -13,6 +13,7 @@ export function uiText(key,options={},locale=i18next.resolvedLanguage||i18next.l
 }
 const normalize=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
 const patterns=[
+ [/solicitacao google nao encontrada|invalid pkce verifier/,"google_failed"],
  [/conta google ainda nao cadastrada|google account.*not registered/,"google_unlinked"],
  [/este e-mail ja possui conta|email already has an account/,"account_password"],
  [/termos foram atualizados|terms have changed/,"terms_changed"],
@@ -48,6 +49,8 @@ export function localizeUiMessage(value,{locale=i18next.resolvedLanguage||i18nex
  const raw=typeof value==="string"?value:String(value?.message||value?.error_description||value?.error||"");
  if(!raw)return safeFallback?i18next.t("common:error_generic",{lng:locale}):"";
  const normalized=normalize(raw);
+ const bonusMinimum=raw.match(/^Depósito mínimo para este bônus é (.+)\.$/i);
+ if(bonusMinimum)return uiText("bonus_min",{amount:bonusMinimum[1]},locale);
  for(const [pattern,key] of patterns){
   if(pattern.test(normalized))return key.includes(":")?i18next.t(key,{lng:locale}):uiText(key,{},locale);
  }

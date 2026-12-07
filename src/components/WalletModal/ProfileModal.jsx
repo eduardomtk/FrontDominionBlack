@@ -1,3 +1,4 @@
+import {localizeUiMessage} from "@/i18n/uiMessageV165.js";
 // src/components/ProfileModal/ProfileModal.jsx
 import React, { useEffect, useMemo, useRef, useState, useCallback, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
@@ -1477,7 +1478,7 @@ export default function ProfileModal({
                   {tenantVerificationLoading ? (
                     <div className={styles.profileSteps} role="status" aria-live="polite" aria-busy="true" style={{minHeight:150,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><span className={styles.spinnerSmall} aria-hidden="true" />{t("common:loading", {defaultValue:"Carregando..."})}</div>
                   ) : tenantVerificationUnavailable ? (
-                    <div className={styles.profileSteps} role="alert" style={{minHeight:150}}><div className={styles.profileMuted}>Não foi possível consultar as etapas de verificação.</div><button type="button" className={styles.btnGreenSmall} onClick={()=>{void refreshProfile?.();void fetchLatestKyc(effectiveUser?.id);}}>Tentar novamente</button></div>
+                    <div className={styles.profileSteps} role="alert" style={{minHeight:150}}><div className={styles.profileMuted}>{t("uiV165:kyc_load")}</div><button type="button" className={styles.btnGreenSmall} onClick={()=>{void refreshProfile?.();void fetchLatestKyc(effectiveUser?.id);}}>{t("uiV165:retry")}</button></div>
                   ) : <div className={styles.profileSteps}>
                     <div className={styles.profileStep}>
                       <div className={styles.profileStepLeft}>
@@ -1547,7 +1548,7 @@ export default function ProfileModal({
                       </button>
                     </div>
                   </div>}
-                  {tenantProfile&&tenantKycKnown&&kycInfoState==="error"&&<div role="status" className={styles.profileMuted}>Não foi possível atualizar a verificação. <button type="button" className={styles.btnGreenSmall} onClick={()=>void fetchLatestKyc(effectiveUser?.id)}>Tentar novamente</button></div>}
+                  {tenantProfile&&tenantKycKnown&&kycInfoState==="error"&&<div role="status" className={styles.profileMuted}>{t("uiV165:kyc_load")} <button type="button" className={styles.btnGreenSmall} onClick={()=>void fetchLatestKyc(effectiveUser?.id)}>{t("uiV165:retry")}</button></div>}
                   <div className={styles.profileDivider} />
                   <div className={styles.profileTitle}>{t("profile:security.title")}</div>
                   <div className={styles.profileMuted}>{t("profile:security.recommendation")}</div>
@@ -1657,7 +1658,7 @@ export default function ProfileModal({
                           )}
                           {kycMsg ? (
                             <div style={{ marginTop: 10, fontSize: 12, color: kycState === "error" ? "#ffb4b4" : "#b7f7c0" }}>
-                              {kycMsg}
+                              {localizeUiMessage(kycMsg)}
                             </div>
                           ) : null}
                         </div>
@@ -1697,7 +1698,7 @@ export default function ProfileModal({
           {tab === "dados" && (
             <div className={styles.profileWrap}>
               <div className={styles.dataCard} style={tenantProfile?{maxHeight:"100%",minHeight:0,boxSizing:"border-box"}:undefined}>
-                {tenantProfile?.profileError&&<div role="alert" className={styles.fieldError}>{tenantProfile.profileError} <button type="button" onClick={tenantProfile.refreshProfile}>Tentar novamente</button></div>}
+                {tenantProfile?.profileError&&<div role="alert" className={styles.fieldError}>{localizeUiMessage(tenantProfile.profileError)} <button type="button" onClick={tenantProfile.refreshProfile}>{t("uiV165:retry")}</button></div>}
                 <div className={styles.dataGrid}>
                   <div className={styles.field}>
                     <label className={styles.label}>{t("profile:form.email")}</label>
@@ -1718,7 +1719,7 @@ export default function ProfileModal({
                   <div className={styles.field}>
                     <label className={styles.label}>{t("profile:form.cpf")}</label>
                     <input ref={cpfInputRef} className={`${styles.input} ${fieldErrors.cpf ? styles.inputError : ""}`} value={form.cpf} onChange={(e) => setField("cpf", e.target.value)} disabled={cpfLocked} readOnly={cpfLocked} />
-                    {fieldErrors.cpf ? <div className={styles.fieldError}>{fieldErrors.cpf}</div> : null}
+                    {fieldErrors.cpf ? <div className={styles.fieldError}>{localizeUiMessage(fieldErrors.cpf)}</div> : null}
                   </div>
                   <div className={styles.field}>
                     <label className={styles.label}>{t("profile:form.phone")}</label>
@@ -1755,7 +1756,7 @@ export default function ProfileModal({
                   <div className={styles.field}>
                     <label className={styles.label}>{t("profile:form.birth_date")}</label>
                     <input ref={birthInputRef} className={`${styles.input} ${fieldErrors.nascimento ? styles.inputError : ""}`} type="date" value={form.nascimento} onChange={(e) => setField("nascimento", e.target.value)} disabled={birthLocked} readOnly={birthLocked} />
-                    {fieldErrors.nascimento ? <div className={styles.fieldError}>{fieldErrors.nascimento}</div> : null}
+                    {fieldErrors.nascimento ? <div className={styles.fieldError}>{localizeUiMessage(fieldErrors.nascimento)}</div> : null}
                   </div>
                 </div>
                 <div className={styles.dataFooter}>
@@ -1767,7 +1768,7 @@ export default function ProfileModal({
                     {saveState === "saving" && <span className={styles.spinner} aria-hidden="true" />}
                     {saveState === "saving" ? t("profile:actions.saving") : saveState === "success" ? t("profile:actions.done") : saveState === "error" ? t("profile:actions.error") : t("profile:actions.save")}
                   </button>
-                  {tenantProfile && saveState === "error" && saveMsg && <div role="alert" className={styles.fieldError}>{saveMsg}</div>}
+                  {tenantProfile && saveState === "error" && saveMsg && <div role="alert" className={styles.fieldError}>{localizeUiMessage(saveMsg)}</div>}
                 </div>
               </div>
             </div>
@@ -1778,7 +1779,7 @@ export default function ProfileModal({
                 <div className={styles.field}>
                   <label className={styles.label}>{t("profile:security.old_password")}</label>
                   <input ref={oldPassRef} className={`${styles.input} ${passErrors.old ? styles.inputError : ""}`} type="password" value={oldPass} onChange={(e) => { setOldPass(e.target.value); if (passErrors.old) setPassErrors((s) => ({ ...s, old: "" })); }} />
-                  {passErrors.old ? <div className={styles.fieldError}>{passErrors.old}</div> : null}
+                  {passErrors.old ? <div className={styles.fieldError}>{localizeUiMessage(passErrors.old)}</div> : null}
                 </div>
                 <div className={styles.field}>
                   <label className={styles.label}>{t("profile:security.new_password")}</label>
@@ -1796,12 +1797,12 @@ export default function ProfileModal({
                     }}
                   />
                   {/* ✅ mostra a mensagem somente no campo "confirm" quando for mismatch */}
-                  {passErrors.new && !isPasswordMismatchError ? <div className={styles.fieldError}>{passErrors.new}</div> : null}
+                  {passErrors.new && !isPasswordMismatchError ? <div className={styles.fieldError}>{localizeUiMessage(passErrors.new)}</div> : null}
                 </div>
                 <div className={styles.field}>
                   <label className={styles.label}>{t("profile:security.confirm_password")}</label>
                   <input ref={newPass2Ref} className={`${styles.input} ${passErrors.confirm ? styles.inputError : ""}`} type="password" value={newPass2} onChange={(e) => { setNewPass2(e.target.value); if (passErrors.confirm) setPassErrors((s) => ({ ...s, confirm: "" })); }} />
-                  {passErrors.confirm ? <div className={styles.fieldError}>{passErrors.confirm}</div> : null}
+                  {passErrors.confirm ? <div className={styles.fieldError}>{localizeUiMessage(passErrors.confirm)}</div> : null}
                 </div>
                 <button
                   type="button"

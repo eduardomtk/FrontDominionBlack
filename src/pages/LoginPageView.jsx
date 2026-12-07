@@ -164,7 +164,7 @@ export default function LoginPageView({ auth, brand = null, setLocale, track = n
               <label>{t("common:email")}</label>
               <input
                 type="email"
-                placeholder="seuemail@gmail.com"
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"

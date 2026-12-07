@@ -1,3 +1,4 @@
+import {localizeUiMessage} from "@/i18n/uiMessageV165.js";
 import {ORIGINAL_DOMAIN, ORIGINAL_TENANT, fetchDepositLimits, withinPixLimits} from "@/depositLimitsV113.mjs";
 import {tenantBonusCommand} from "@/tenantBonusV111.mjs";
 import {pixSecondsRemaining} from "@/tenantPixPresentationV115.mjs";
@@ -2539,15 +2540,15 @@ try { window.focus(); window.print(); } catch (e) {}
                         {tenantWallet && !tenantPixStatusBusy && !pixProductionReady && (tenantPixStatusError || currentPixStatus) && (
                           <div role="status" style={{marginBottom:8,fontSize:12,color:"#b8c5d5"}}>
                             {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" ? "O e-mail cadastrado precisa de revisão. Se o endereço estiver incorreto, solicite a correção ao suporte." : "Pix temporariamente indisponível."}{" "}
-                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" && <button type="button" className={styles.supportLink} onClick={()=>window.dispatchEvent(new CustomEvent("tradepro:overlay-open",{detail:{id:"support"}}))}>Abrir suporte</button>}{" "}<button type="button" className={styles.supportLink} disabled={depositBusy} onClick={refreshTenantPixStatus}>Tentar novamente</button>
+                            {currentPixStatus?.configuration_error === "PIX_EMAIL_NOT_VERIFIED" && <button type="button" className={styles.supportLink} onClick={()=>window.dispatchEvent(new CustomEvent("tradepro:overlay-open",{detail:{id:"support"}}))}>Abrir suporte</button>}{" "}<button type="button" className={styles.supportLink} disabled={depositBusy} onClick={refreshTenantPixStatus}>{t("uiV165:retry")}</button>
                           </div>
                         )}
                         <div className={styles.valueRow}>
                           <div className={styles.valuePrefix}>{accountCurrencySymbol}</div>
                           <input className={styles.valueInput} value={depositValue} onChange={(e) => setDepositValue(e.target.value)} inputMode="decimal" />
                         </div>
-                        {depositLimitsError && <div role="status" style={{fontSize:12,color:"#f4c77b"}}>{depositLimitsError}{tenantWallet&&<> <button type="button" className={styles.supportLink} onClick={()=>{setTenantDepositLimitsReady(false);setDepositLimitsAttempt(n=>n+1);}}>Tentar novamente</button></>}</div>}
-                        {accountCurrency==="BRL" && maxPixBrl!==null && depositNumber>maxPixBrl && <div role="alert" style={{color:"#ff6b6b",fontSize:12}}>Depósito máximo: {moneyText(maxPixBrl,"BRL")}.</div>}
+                        {depositLimitsError && <div role="status" style={{fontSize:12,color:"#f4c77b"}}>{localizeUiMessage(depositLimitsError)}{tenantWallet&&<> <button type="button" className={styles.supportLink} onClick={()=>{setTenantDepositLimitsReady(false);setDepositLimitsAttempt(n=>n+1);}}>{t("uiV165:retry")}</button></>}</div>}
+                        {accountCurrency==="BRL" && maxPixBrl!==null && depositNumber>maxPixBrl && <div role="alert" style={{color:"#ff6b6b",fontSize:12}}>{t("uiV165:deposit_max",{amount:moneyText(maxPixBrl,"BRL")})}</div>}
                         {(!tenantWallet||(!tenantDepositUnavailable&&!!depositLimits)) && depositNumber > 0 && depositNumber < minDepositAmount ? (
                           <div style={{ marginTop: 8, fontSize: 12, opacity: 0.95, color: "#ff6b6b", fontWeight: 800 }}>
                             Depósito mínimo da conta: {moneyText(minDepositAmount)} • Pix equivalente: {moneyText(minPixBrl, "BRL")}.
@@ -2613,7 +2614,7 @@ try { window.focus(); window.print(); } catch (e) {}
                             </div>
                             {promoError ? (
                               <div style={{ marginTop: 8, fontSize: 12, opacity: 0.95, color: "#ff6b6b" }}>
-                                {promoError}
+                                {localizeUiMessage(promoError)}
                               </div>
                             ) : null}
                             <div className={styles.bonusLine}>
@@ -2666,7 +2667,7 @@ try { window.focus(); window.print(); } catch (e) {}
                         )}
                         {depositError ? (
                           <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
-                            <span style={{ color: "#ff6b6b" }}>{depositError}</span>
+                            <span style={{ color: "#ff6b6b" }}>{localizeUiMessage(depositError)}</span>
                           </div>
                         ) : null}
                       </>
@@ -2753,7 +2754,7 @@ try { window.focus(); window.print(); } catch (e) {}
                       </div>
                       {depositError ? (
                         <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
-                          <span style={{ color: "#ff6b6b" }}>{depositError}</span>
+                          <span style={{ color: "#ff6b6b" }}>{localizeUiMessage(depositError)}</span>
                         </div>
                       ) : null}
                       <button
@@ -2884,7 +2885,7 @@ try { window.focus(); window.print(); } catch (e) {}
 
                             {bonusUsageError ? (
                               <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
-                                <span style={{ color: "#ff6b6b" }}>{bonusUsageError}</span>
+                                <span style={{ color: "#ff6b6b" }}>{localizeUiMessage(bonusUsageError)}</span>
                               </div>
 	                        ) : null}
                           </div>
@@ -2977,10 +2978,10 @@ try { window.focus(); window.print(); } catch (e) {}
                           />
                           <span>{t("wallet:withdraw.accept_terms")}</span>
                         </label>
-                        {tenantWallet && withdrawLimitsError && !withdrawError && !(withdrawLimits?.eligible && lockedCash > 0 && withdrawableCash > 0) ? <div className={styles.withdrawWarn}>{withdrawLimitsError}</div> : null}
+                        {tenantWallet && withdrawLimitsError && !withdrawError && !(withdrawLimits?.eligible && lockedCash > 0 && withdrawableCash > 0) ? <div className={styles.withdrawWarn}>{localizeUiMessage(withdrawLimitsError)}</div> : null}
                         {withdrawError ? (
                           <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
-                            <span style={{ color: "#ff6b6b" }}>{withdrawError}</span>
+                            <span style={{ color: "#ff6b6b" }}>{localizeUiMessage(withdrawError)}</span>
                           </div>
                         ) : null}
                         {withdrawOk ? (
@@ -3113,7 +3114,7 @@ try { window.focus(); window.print(); } catch (e) {}
                 </div>
                 {visibleHistoryError ? (
                   <div style={{ marginTop: 10, fontSize: 12, opacity: 0.9 }}>
-                    <span style={{ color: "#ff6b6b" }}>{visibleHistoryError}</span>
+                    <span style={{ color: "#ff6b6b" }}>{localizeUiMessage(visibleHistoryError)}</span>
                   </div>
                 ) : null}
                 <div className={styles.table}>
@@ -3266,7 +3267,7 @@ try { window.focus(); window.print(); } catch (e) {}
                     })}
                   </div>
 
-                  {tenantWallet && bonusUsage?.id && bonusUsageError && <div className={styles.bonusTermsText}><div role="alert">{bonusUsageError}</div></div>}
+                  {tenantWallet && bonusUsage?.id && bonusUsageError && <div className={styles.bonusTermsText}><div role="alert">{localizeUiMessage(bonusUsageError)}</div></div>}
                   <div className={styles.bonusTermsSectionTitle}>{t("wallet:bonus_terms.limits_title", { defaultValue: "Limites e cancelamento" })}</div>
                   <div className={styles.bonusTermsText}>
                     {tenantWallet ? "Os cupons podem ter limites por usuário, moeda e período. Você pode cancelar o bônus quando não houver operações vinculadas em aberto. O cancelamento remove integralmente o saldo promocional ainda existente e preserva o saldo próprio, inclusive o depósito." : t("wallet:bonus_terms.limits_text", {
@@ -3322,7 +3323,7 @@ try { window.focus(); window.print(); } catch (e) {}
                   </div>
 
                   {withdrawCancelError ? (
-                    <div className={styles.historyCancelModalError}>{withdrawCancelError}</div>
+                    <div className={styles.historyCancelModalError}>{localizeUiMessage(withdrawCancelError)}</div>
                   ) : null}
 
                   <div className={styles.historyCancelModalActions}>
