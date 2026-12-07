@@ -333,6 +333,7 @@ export default function RegisterPageView({ auth, brand = null, setLocale, track 
   }
 
   async function handleGoogle() {
+    if (brand && (!agree18 || !agreeTerms)) { alert(t("register:must_accept_terms")); return; }
     try {
       setGoogleBusy(true);
 
@@ -348,7 +349,7 @@ export default function RegisterPageView({ auth, brand = null, setLocale, track 
         } catch {}
       }
 
-      const { error } = await signInWithGoogle();
+      const { error } = await (brand ? signInWithGoogle({purpose:"signup",adult:agree18,terms:agreeTerms,country,currency}) : signInWithGoogle());
       if (error) {
         alert(supabaseErrorToUserMessage(error, getLocale()) || t("common:error_generic"));
       }
