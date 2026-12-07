@@ -1,3 +1,4 @@
+import {useTranslation} from "react-i18next";
 // src/components/Maintenance/MaintenanceOverlay.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMaintenance } from "@/context/MaintenanceContext";
@@ -63,6 +64,7 @@ function generateLightningBolt(w, h) {
 }
 
 export default function MaintenanceOverlay() {
+  const {t,i18n}=useTranslation(["uiV165","trade"]);
   const { overlayVisible, message, updated_at } = useMaintenance();
 
   const rainEnabled = (import.meta.env.VITE_MAINTENANCE_RAIN ?? "1") !== "0";
@@ -109,7 +111,7 @@ export default function MaintenanceOverlay() {
 
   const safeMsg = String(
     message ||
-      "Estamos em manutenção no momento. O gráfico permanece disponível, mas novas operações estão temporariamente bloqueadas."
+      t("uiV165:maintenance_message")
   );
 
   const updatedLabel = useMemo(() => {
@@ -117,11 +119,11 @@ export default function MaintenanceOverlay() {
     try {
       const d = new Date(updated_at);
       if (Number.isNaN(d.getTime())) return "";
-      return d.toLocaleString();
+      return d.toLocaleString(i18n.resolvedLanguage||i18n.language);
     } catch {
       return "";
     }
-  }, [updated_at]);
+  }, [updated_at,i18n.resolvedLanguage,i18n.language]);
 
   // ✅ mantém size atualizado
   useEffect(() => {
@@ -774,12 +776,12 @@ export default function MaintenanceOverlay() {
                   display: "inline-block",
                 }}
               />
-              Manutenção
+              {t("trade:maintenance_title")}
             </span>
 
             {updatedLabel ? (
               <span style={{ fontSize: 12, color: "#9aa4b2" }}>
-                Atualizado: <b style={{ color: "#cbd5e1" }}>{updatedLabel}</b>
+                {t("uiV165:updated")} <b style={{ color: "#cbd5e1" }}>{updatedLabel}</b>
               </span>
             ) : null}
           </div>
@@ -794,14 +796,14 @@ export default function MaintenanceOverlay() {
               borderRadius: 999,
             }}
           >
-            Operações bloqueadas
+            {t("trade:maintenance_blocked")}
           </span>
         </div>
 
         <div style={{ marginTop: 8, fontSize: 13, color: "#cbd5e1", lineHeight: 1.45 }}>{safeMsg}</div>
 
         <div style={{ marginTop: 8, fontSize: 12, color: "#9aa4b2" }}>
-          Você pode continuar analisando o gráfico normalmente durante a manutenção.
+          {t("uiV165:maintenance_chart")}
         </div>
       </div>
 

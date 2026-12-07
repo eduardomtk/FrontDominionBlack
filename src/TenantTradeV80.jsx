@@ -1,3 +1,5 @@
+import {useTranslation} from 'react-i18next';
+import {localizeUiMessage} from './i18n/uiMessageV165.js';
 import {MaintenanceProvider,useMaintenance} from './context/MaintenanceContext';
 import MaintenanceOverlay from './components/Maintenance/MaintenanceOverlay';
 import React,{useState,useEffect,useMemo,useRef,useCallback} from 'react';
@@ -43,6 +45,7 @@ const empty=Object.freeze({active:[],history:[],balance:null,revision:-1});
 const panelNames={deposit:'Depósito',withdraw:'Saque',wallet:'Histórico',support:'Suporte',history:'Histórico',profile:'Perfil'};
 function useSharedMarket(domain,tenantId){const [snapshot,setSnapshot]=useState(null),[now,setNow]=useState(Date.now);useEffect(()=>{let active=true,busy=false;const load=async()=>{if(busy)return;busy=true;try{const {data,error}=await supabase.rpc('db_wl_market_catalog_v105',{p_domain:domain});if(error)throw error;if(data?.domain!==domain||data?.tenant_id!==tenantId)throw Error('Catálogo de outra corretora recusado.');const next=catalogModel(data);if(active){setSnapshot(next);setNow(Date.now());}}catch{if(active)setSnapshot(null);}finally{busy=false;}};void load();const poll=setInterval(load,4000),tick=setInterval(()=>setNow(Date.now()),1000);return()=>{active=false;clearInterval(poll);clearInterval(tick);};},[domain,tenantId]);return useMemo(()=>marketView(snapshot,now),[snapshot,now]);}
 function DemoWorkspace({brand,scope,account,activePanel,setPanel,state,real,accountType,error,refresh,resetDemo,tenantProfile,financialScope,historyStatus,walletStatus}){
+ const {t}=useTranslation('uiV165');
  const viewport=useTradingViewport(),{symbol,setSymbol}=usePairUI(),market=useMarketConfigs(),{isGlobalLoading}=useUILoading();
  const [profileTab,setProfileTab]=useState('perfil');
  const showProfile=useCallback(tab=>{setProfileTab(normalizeTab(tab));setPanel('profile');},[setPanel]);
@@ -54,7 +57,7 @@ function DemoWorkspace({brand,scope,account,activePanel,setPanel,state,real,acco
  return <div className="wl80-trade" style={tenantTheme(brand)}>
   <TradingLayout viewport={viewport} header={<Header tenantMark={<TenantMark brand={brand}/>} onTenantProfile={showProfile} onOpenWallet={setPanel}/>}
    leftPanel={<Sidebar activePanel={activePanel} setActivePanel={setPanel}/>}
-   chart={<><ChartWorkspace tenantScope={scope} tenantLogo={brand.assets?.chart||'/backgrounds/trade_pro.jpg'}/>{error&&<div className="wl80-notice" role="alert">{error}<button onClick={refresh}>Atualizar</button></div>}</>}
+   chart={<><ChartWorkspace tenantScope={scope} tenantLogo={brand.assets?.chart||'/backgrounds/trade_pro.jpg'}/>{error&&<div className="wl80-notice" role="alert">{localizeUiMessage(error)}<button onClick={refresh}>{t("update")}</button></div>}</>}
    rightPanel={<RightTradePanel/>} bottomPanel={<BottomStatusBar/>}/>
   <MaintenanceOverlay/>
   <ResultToastRenderer/>

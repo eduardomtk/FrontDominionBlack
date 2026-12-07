@@ -15,6 +15,7 @@ if (!i18n.isInitialized) {
 
     ns: [
       "common",
+      "uiV165",
       "register",
       "login",
       "landing",

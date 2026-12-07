@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/services/supabaseClient";
@@ -13,11 +14,12 @@ function DominionBrand() {
 }
 
 export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null, confirmTenantToken = null } = {}) {
+  const {t}=useTranslation("uiV165");
   const [params] = useSearchParams();
   const navigate = useNavigate();
 
   const [state, setState] = useState("loading"); // loading | success | error
-  const [msg, setMsg] = useState("Verificando seu e-mail...");
+  const [msg, setMsg] = useState("verify_wait");
   const [isMobilePortrait, setIsMobilePortrait] = useState(false);
 
   const token = useMemo(() => tenantBrand ? tenantToken : params.get("token"), [params, tenantBrand, tenantToken]);
@@ -47,7 +49,7 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
       if (!token) {
         if (!alive) return;
         setState("error");
-        setMsg("Link inválido. Abra o e-mail novamente e clique no botão de confirmação.");
+        setMsg("verify_invalid");
         return;
       }
 
@@ -65,12 +67,12 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
 
       if (error || !data?.ok) {
         setState("error");
-        setMsg("Não foi possível confirmar. Esse link pode ter expirado. Peça um novo em Perfil → Enviar confirmação.");
+        setMsg("verify_failed");
         return;
       }
 
       setState("success");
-      setMsg("E-mail confirmado com sucesso!");
+      setMsg("verify_success");
 
       redirectTimer = setTimeout(() => {
         navigate("/traderoom", { replace: true });
@@ -88,10 +90,10 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
 
   const title =
     state === "loading"
-      ? "Verificando..."
+      ? t("verify_title")
       : state === "success"
-      ? "Tudo certo!"
-      : "Algo deu errado";
+      ? t("verify_done")
+      : t("verify_error");
 
   const currentCardStyle = isMobilePortrait
     ? { ...styles.card, ...styles.cardMobilePortrait }
@@ -132,7 +134,7 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
       <div style={currentCardStyle} role="status" aria-live="polite">
         <div style={styles.headerWrap}>
           {tenantBrand ? <div style={styles.authBrandLogoWrap}><TenantMark brand={tenantBrand}/></div> : <DominionBrand />}
-          <div style={styles.subtitle}>Confirmação de e-mail da sua conta</div>
+          <div style={styles.subtitle}>{t("verify_subtitle")}</div>
         </div>
 
         <div style={styles.iconWrap}>
@@ -151,7 +153,7 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
         </div>
 
         <div style={currentTitleStyle}>{title}</div>
-        <div style={currentMsgStyle}>{msg}</div>
+        <div style={currentMsgStyle}>{t(msg)}</div>
 
         <div style={currentActionsStyle}>
           <button
@@ -159,7 +161,7 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
             style={currentBtnStyle}
             onClick={() => navigate("/traderoom", { replace: true })}
           >
-            Ir para o Trade
+            {t("go_trade")}
           </button>
 
           {state === "error" && (
@@ -168,15 +170,15 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
               style={currentBtnGhostStyle}
               onClick={() => navigate("/login", { replace: true })}
             >
-              Ir para o login
+              {t("go_login")}
             </button>
           )}
         </div>
 
         <div style={styles.supportBox}>
-          <div style={styles.supportTitle}>Precisa de ajuda?</div>
+          <div style={styles.supportTitle}>{t("help")}</div>
           <div style={styles.supportText}>
-            Se você não solicitou essa verificação ou tiver qualquer dificuldade, fale com o suporte.
+            {t("verify_help")}
           </div>
           {tenantSupport && <a href={`mailto:${tenantSupport}`} style={styles.supportLink}>
             {tenantSupport}
@@ -184,7 +186,7 @@ export default function VerifyEmailPage({ tenantBrand = null, tenantToken = null
         </div>
 
         <div style={currentSmallStyle}>
-          Você pode fechar esta tela após a confirmação.
+          {t("verify_close")}
         </div>
       </div>
     </div>

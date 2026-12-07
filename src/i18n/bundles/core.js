@@ -1,6 +1,8 @@
 // src/i18n/bundles/core.js
 import { mergeLocaleBundles } from "./_locales26";
 
+import { uiV165Bundle } from "./uiV165";
+import { alertsV165Bundle } from "./alertsV165";
 import { commonBundle } from "./common";
 import { registerBundle } from "./register";
 import { loginBundle } from "./login";
@@ -29,6 +31,8 @@ import { indicatorsBundle } from "./indicators"; // ✅ NOVO
 
 export const coreBundle = mergeLocaleBundles(
   commonBundle,
+  uiV165Bundle,
+  alertsV165Bundle,
   registerBundle,
   loginBundle,
   landingBundle,

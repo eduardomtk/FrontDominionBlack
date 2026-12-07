@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import styles from "./SupportModal.module.css";
 import SoundManager from "@/sound/SoundManager.js";
@@ -27,6 +28,7 @@ export default function SupportModal({
   tenantSupportReady = false,
   tenantMark = null,
 }) {
+  const {t}=useTranslation("uiV165");
   const [overlayVars, setOverlayVars] = useState({
     "--sm-top": "0px",
     "--sm-left": "0px",
@@ -136,7 +138,7 @@ export default function SupportModal({
       style={overlayStyle}
       role="dialog"
       aria-modal="false"
-      aria-label="Suporte"
+      aria-label={t("support_title")}
       onMouseDown={(e) => {
         // clicar no fundo fecha (igual UX padrão)
         if (e.target === e.currentTarget) {
@@ -155,8 +157,8 @@ export default function SupportModal({
               SoundManager.uiClick();
               onClose?.();
             }}
-            aria-label="Fechar"
-            title="Fechar"
+            aria-label={t("close")}
+            title={t("close")}
           >
             ✕
           </button>
@@ -166,47 +168,41 @@ export default function SupportModal({
             <div className={styles.card}>
               {/* ✅ TOP: linha única "Suporte DominionBlack" sem espaçamento estranho */}
               <div className={styles.title}>
-                <span className={styles.titlePrefix}>Suporte</span>
+                <span className={styles.titlePrefix}>{t("support_title")}</span>
                 {tenantMark || <BrandLogo className={styles.titleBrand} />}
               </div>
 
-              <div className={styles.subtitle}>Ajude-nos a melhorar!</div>
+              <div className={styles.subtitle}>{t("support_subtitle")}</div>
 
               <div className={styles.textBlock}>
                 <p>
-                  Valorizamos sua experiência em nossa plataforma e agradecemos
-                  qualquer feedback que possa nos ajudar a nos tornar a melhor
-                  corretora do mercado.
+                  {t("support_intro")}
                 </p>
 
                 <p>
-                  Se você encontrar algum bug ou erro, por favor, entre em
-                  contato conosco imediatamente.
+                  {t("support_bug")}
                 </p>
 
                 <p>
-                  Além disso, estamos sempre abertos a receber sugestões e
-                  críticas construtivas sobre nossos serviços.
+                  {t("support_feedback")}
                   <br />
-                  Sua opinião é fundamental para aprimorar a experiência de
-                  nossos usuários.
+                  {t("support_opinion")}
                 </p>
 
                 <p className={styles.contactLine}>
-                  Para entrar em contato, envie um email para{" "}
+                  {t("support_contact")}{" "}
                   <a
                     className={styles.emailLink}
                     href={email && (!tenantMark || tenantSupportReady) ? `mailto:${email}` : undefined}
                     onClick={() => SoundManager.uiClick()}
                   >
-                    {email || "Endereço de suporte indisponível"}
+                    {email || t("support_unavailable")}
                   </a>
-                  {tenantMark && email && !tenantSupportReady && <span> (recebimento ainda não verificado)</span>}
+                  {tenantMark && email && !tenantSupportReady && <span> ({t("support_unverified")})</span>}
                 </p>
 
                 <p>
-                  Muito obrigado por sua ajuda e, mais uma vez, seja bem-vindo à
-                  revolução.
+                  {t("support_thanks")}
                 </p>
               </div>
 

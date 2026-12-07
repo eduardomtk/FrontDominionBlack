@@ -1926,6 +1926,8 @@ export const walletBundle = expandTo26Locales({
         available: "Available",
         bonus: "Bonus",
         fee: "Bayad sa Withdraw:",
+        fee_hint_1: "Ang pag-withdraw ng pondo ay gagawin sa pamamagitan ng parehong paraan na ginamit para sa deposit.",
+        fee_hint_2: "Mayroon kang 0 libreng withdraw bawat buwan — mula sa ika-1, may 3% na fee na ilalapat.",
         fee_hint: "Ang pag-withdraw ng pondo ay gagawin sa pamamagitan ng parehong paraan na ginamit para sa deposit.\nMayroon kang 0 libreng withdraw bawat buwan — mula sa ika-1, may 3% na fee na ilalapat.",
         pix_title: "PIX",
         pix_hint: "Ang pagbabayad ay dapat ipadala na may adjustment sa loob ng 48 oras, pagkatapos na ang status ay magbago sa \"Matagumpay\".",
@@ -1966,6 +1968,7 @@ export const walletBundle = expandTo26Locales({
         losses: "Pagkawala",
       },
       table: {
+        order: "Order",
         date: "Petsa",
         method: "Paraan",
         amount: "Halaga",

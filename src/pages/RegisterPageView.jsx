@@ -389,7 +389,7 @@ export default function RegisterPageView({ auth, brand = null, setLocale, track 
                 aria-label={
                   googleBusy ? t("common:connecting") : t("common:continue_with_google")
                 }
-                title={brand && !auth.googleAvailable ? "Google indisponível no momento" : (googleBusy ? t("common:connecting") : t("common:continue_with_google"))}
+                title={brand && !auth.googleAvailable ? t("uiV165:google_unavailable") : (googleBusy ? t("common:connecting") : t("common:continue_with_google"))}
               >
                 <GoogleLogo />
               </button>
