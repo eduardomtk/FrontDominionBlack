@@ -263,7 +263,7 @@ export default function RegisterPageView({ auth, brand = null, setLocale, track 
   const [googleBusy, setGoogleBusy] = useState(false);
 
   const handleOpenTerms = () => {
-    if (brand) window.open("/terms", "_blank", "noopener,noreferrer"); else navigate("/", { replace: false });
+    window.open("/terms?lang="+encodeURIComponent(localeFromCountry(country)), "_blank", "noopener,noreferrer");
   };
 
   async function handleRegister(e) {

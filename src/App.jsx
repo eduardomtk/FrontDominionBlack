@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 
 import TradingPage from "./pages/TradingPage";
 import LandingPage from "./pages/LandingPage";
+import LegalViewer from "./legal/LegalViewerV167.jsx";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 
@@ -240,6 +241,7 @@ export default function App() {
 
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            {["terms","privacy","aml","execution"].map(kind=><Route key={kind} path={"/"+kind} element={<LegalViewer kind={kind}/>}/>)}
 
             {/* ===== TRADING ===== */}
             <Route

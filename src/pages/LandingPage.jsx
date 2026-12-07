@@ -487,28 +487,28 @@ export default function LandingPage({whiteLabel=null,domain=""}={}) {
             <div className={styles.footerColumn}>
               <h4>{t("landing:footer.support_title")}</h4>
               <a
-                href={whiteLabel?"/aml":"/legal/Politica_anti_fraude_e_lavagem_de_dinheiro.pdf"}
+                href="/aml"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {t("landing:footer.legal_docs")}
               </a>
               <a
-                href={whiteLabel?"/terms":"/legal/Termos_de_Uso_Oficial.pdf"}
+                href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {t("landing:footer.terms")}
               </a>
               <a
-                href={whiteLabel?"/execution":"/legal/Ordem_Execution_Policy.pdf"}
+                href="/execution"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {t("landing:footer.execution")}
               </a>
               <a
-                href={whiteLabel?"/privacy":"/legal/Privacy_Policy.pdf"}
+                href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
               >
