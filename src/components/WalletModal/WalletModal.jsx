@@ -2630,10 +2630,10 @@ try { window.focus(); window.print(); } catch (e) {}
                                 <div className={styles.bonusTcTitle}>{t("wallet:bonus_tc.title", { defaultValue: "Termos e Condições:" })}</div>
                                 <div className={styles.bonusTcBody}>
                                   <div className={styles.bonusTcItem}>1 - {t("wallet:bonus_tc.line1_prefix", { defaultValue: "O depósito mínimo para ativar o cupom é" })} {moneyText(promoTermsModel.minDep)}{promoTermsModel.maxDep === null ? "" : <> {t("wallet:bonus_tc.line1_mid", { defaultValue: "e o máximo permitido é" })} {moneyText(promoTermsModel.maxDep)}</>}.</div>
-                                  <div className={styles.bonusTcItem}>2 - O bônus adiciona {promoTermsModel.pct}% ({moneyText(promoMeta.bonus_amount)}) ao saldo promocional da sua conta real.</div>
-                                  <div className={styles.bonusTcItem}>3 - O valor depositado com este cupom e o saldo promocional ficam vinculados ao rollover de {promoTermsModel.rolloverX}x o valor do bônus. Meta: {moneyText(promoTermsModel.target)}.</div>
-                                  <div className={styles.bonusTcItem}>4 - Você pode cancelar o bônus quando não houver operações vinculadas em aberto. O cancelamento remove integralmente o saldo promocional ainda existente. O saldo próprio, inclusive o depósito, é preservado.</div>
-                                  <div className={styles.bonusTcItem}>5 - Ao clicar em Depositar, você aceita estas condições. A validade do cupom é verificada na criação da solicitação.</div>
+                                  <div className={styles.bonusTcItem}>2 - {t("wallet:bonus_tc.wl_line2",{pct:promoTermsModel.pct,amount:moneyText(promoMeta.bonus_amount)})}</div>
+                                  <div className={styles.bonusTcItem}>3 - {t("wallet:bonus_tc.wl_line3",{multiple:promoTermsModel.rolloverX,target:moneyText(promoTermsModel.target)})}</div>
+                                  <div className={styles.bonusTcItem}>4 - {t("wallet:bonus_tc.wl_line4")}</div>
+                                  <div className={styles.bonusTcItem}>5 - {t("wallet:bonus_tc.wl_line5")}</div>
                                 </div>
                               </div>
                             )}
@@ -3261,7 +3261,7 @@ try { window.focus(); window.print(); } catch (e) {}
 
                   <div className={styles.bonusTermsSectionTitle}>{t("wallet:bonus_terms.volume_title", { defaultValue: "Volume de negociação" })}</div>
                   <div className={styles.bonusTermsText}>
-                    {tenantWallet ? "O valor depositado com cupom e o saldo promocional ficam vinculados à meta de movimentação. Operações vencedoras contam o investimento e o lucro; operações perdedoras contam o investimento. Reembolsos não contam para a meta." : t("wallet:bonus_terms.volume_text", {
+                    {tenantWallet ? t("wallet:bonus_terms.wl_volume_text") : t("wallet:bonus_terms.volume_text", {
                       defaultValue:
                         "As retiradas do valor depositado com uso de bônus ficam disponíveis sem restrição após o trader atingir a movimentação necessária mínima de acordo com o bônus utilizado.",
                     })}
@@ -3270,7 +3270,7 @@ try { window.focus(); window.print(); } catch (e) {}
                   {tenantWallet && bonusUsage?.id && bonusUsageError && <div className={styles.bonusTermsText}><div role="alert">{localizeUiMessage(bonusUsageError)}</div></div>}
                   <div className={styles.bonusTermsSectionTitle}>{t("wallet:bonus_terms.limits_title", { defaultValue: "Limites e cancelamento" })}</div>
                   <div className={styles.bonusTermsText}>
-                    {tenantWallet ? "Os cupons podem ter limites por usuário, moeda e período. Você pode cancelar o bônus quando não houver operações vinculadas em aberto. O cancelamento remove integralmente o saldo promocional ainda existente e preserva o saldo próprio, inclusive o depósito." : t("wallet:bonus_terms.limits_text", {
+                    {tenantWallet ? t("wallet:bonus_terms.wl_limits_text") : t("wallet:bonus_terms.limits_text", {
                       defaultValue:
                         "Os cupons podem ser limitados por ativação e uso. Caso o valor da conta real fique abaixo do valor utilizado com bônus, automaticamente o cupom será cancelado.",
                     })}

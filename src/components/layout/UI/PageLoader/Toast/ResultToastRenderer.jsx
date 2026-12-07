@@ -1,3 +1,4 @@
+import {useTranslation} from "react-i18next";
 import { useEffect } from "react";
 import { useTrade } from "../../../../../context/TradeContext";
 import Toast from "./Toast";
@@ -6,6 +7,7 @@ import { formatCurrency, normalizeCurrency } from "@/utils/currency";
 import SoundManager from "../../../../../sound/SoundManager";
 
 export default function ResultToastRenderer() {
+  const {t}=useTranslation("wallet");
   const { resultQueue, acknowledgeResult, claimResultSound } = useTrade();
   const { profile } = useTradingAuth();
   const accountCurrency = normalizeCurrency(profile?.currency, "BRL");
@@ -38,7 +40,7 @@ export default function ResultToastRenderer() {
     <Toast
       key={resultKey}
       type={isWin ? "win" : "loss"}
-      message={isWin ? "WIN" : "LOSS"}
+      message={t(isWin ? "status.ops.win" : "status.ops.loss")}
       subMessage={`${isWin ? "+" : "-"} ${formatCurrency(Math.abs(value), accountCurrency, accountLocale)}`}
       duration={duration}
       onClose={() => acknowledgeResult(resultKey)}

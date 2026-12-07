@@ -11,6 +11,7 @@ import { headerBundle } from "./header";
 import { sidebarBundle } from "./sidebar";
 import { tradeBundle } from "./trade";
 import { walletBundle } from "./wallet";
+import { walletExtraV165Bundle } from "./walletExtraV165";
 import { profileBundle } from "./profile";
 import { profilePanelBundle } from "./profilePanel";
 import { chartFooterBarBundle } from "./chartFooterBar";
@@ -40,6 +41,7 @@ export const coreBundle = mergeLocaleBundles(
   sidebarBundle,
   tradeBundle,
   walletBundle,
+  walletExtraV165Bundle,
   profileBundle,
   profilePanelBundle,
   chartFooterBarBundle,

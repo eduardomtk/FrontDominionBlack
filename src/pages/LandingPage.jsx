@@ -1,5 +1,5 @@
 import {TenantMark,tenantTheme} from "../TenantBrandV75.jsx";
-import {landingText} from "../landingCopyV116.mjs";
+import {landingText,landingShellText} from "../landingCopyV116.mjs";
 import {validImage} from "../brandV74.mjs";
 import { Link } from "react-router-dom";
 import styles from "./LandingPage.module.css";
@@ -11,7 +11,7 @@ import BrandLogo from "../components/BrandLogo/BrandLogo.jsx";
 
 export default function LandingPage({whiteLabel=null,domain=""}={}) {
   const { t:originalT, i18n } = useTranslation(["common", "landing"]);
-  const t=whiteLabel?(key=>landingText(key,originalT,whiteLabel,domain,i18n.language)):originalT;
+  const t=whiteLabel?(key=>landingText(key,originalT,whiteLabel,domain,i18n.language)):(key=>landingShellText(key,originalT,i18n.language));
   const Mark=whiteLabel?TenantMark:BrandLogo;
   const [openFaq, setOpenFaq] = useState(null);
 
