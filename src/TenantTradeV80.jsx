@@ -85,7 +85,7 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
  const activePanel=panelNames[location.pathname.slice(1)]?location.pathname.slice(1):null;
  const historyRead=useTenantReadV109(financialScope,{view:'trades',account:accountType,enabled:activePanel==='history',interval:5000});
  const readTrades=useMemo(()=>historyRead.data?.trades.map(toTenantTrade)??[],[historyRead.data]);
- const setPanel=useCallback(p=>nav(p&&panelNames[p]?'/'+p:'/trade',{replace:true}),[nav]);
+ const setPanel=useCallback(p=>nav(p&&panelNames[p]?'/'+p:'/traderoom',{replace:true}),[nav]);
  const scope=`${domain}:${account.id}`;
  const market=useSharedMarket(domain,account.tenant_id);
  const [details,setDetails]=useState(null),[profileLoading,setProfileLoading]=useState(true),[profileError,setProfileError]=useState('');

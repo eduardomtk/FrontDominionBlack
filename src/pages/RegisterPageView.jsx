@@ -329,7 +329,7 @@ export default function RegisterPageView({ auth, brand = null, setLocale, track 
       await refreshProfile?.();
     } catch {}
 
-    navigate(brand ? "/account" : "/trade", { replace: true });
+    navigate("/traderoom", { replace: true });
   }
 
   async function handleGoogle() {

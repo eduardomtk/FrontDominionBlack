@@ -758,7 +758,7 @@ const Header = ({ pairPanelRef, onOpenWallet, tenantMark, onTenantProfile }) => 
       setProfileModalOpen(false);
       setShowDropdown(false);
       closePairPanel();
-      navigate("/trade", { replace: false });
+      navigate("/traderoom", { replace: false });
       return;
     }
 

@@ -23,7 +23,7 @@ export default function AuthCallback() {
 
         if (!alive) return;
         setMsg("Login confirmado. Redirecionando...");
-        navigate("/trade", { replace: true });
+        navigate("/traderoom", { replace: true });
       } catch (e) {
         if (!alive) return;
         setMsg(`Falha no login: ${String(e?.message || e)}`);

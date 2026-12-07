@@ -111,7 +111,7 @@ export default function LoginPageView({ auth, brand = null, setLocale, track = n
       localStorage.setItem("tp_remember", remember ? "1" : "0");
     } catch {}
 
-    navigate(brand ? "/account" : "/trade", { replace: true });
+    navigate("/traderoom", { replace: true });
   }
 
   async function handleGoogle() {

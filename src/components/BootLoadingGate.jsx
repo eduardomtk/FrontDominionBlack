@@ -8,7 +8,7 @@ import { useBalance } from "@/context/BalanceContext";
 function isTradingPath(pathname) {
   const p = String(pathname || "");
   // ✅ Gate só deve existir para o app de trading (ajuste aqui se você tiver outras rotas de trading)
-  return p === "/trade" || p.startsWith("/trade/") || p === "/dashboard";
+  return p === "/traderoom" || p.startsWith("/traderoom/") || p === "/trade" || p.startsWith("/trade/") || p === "/dashboard";
 }
 
 // ✅ tracker de pathname mesmo fora do Router (ou seja: funciona no main.jsx)
