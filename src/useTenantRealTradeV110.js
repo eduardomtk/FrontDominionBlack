@@ -18,6 +18,7 @@ export function useTenantRealTradeV110(scope,selected,onResults){
    setError('Atualize e confirme o estado da negociação real antes de operar.');return null;
   }
   const ticket={action,controller:action==='state'?new AbortController():null},gen=generation.current;
+  const started=performance.now();
   inflight.current=ticket;
   // A background read must never hold up a new order. Ignore even a late response from that read.
   if(previous?.action==='state')previous.controller.abort();
@@ -25,6 +26,7 @@ export function useTenantRealTradeV110(scope,selected,onResults){
   const valid=()=>live.current&&generation.current===gen&&inflight.current===ticket;
   try{
    const v=await realTradeCommand(scope,action,payload,undefined,ticket.controller?.signal);
+   if(action==='open')console.debug('[TradeLatency] confirmação do servidor (ms)',Math.round(performance.now()-started));
    if(!valid())return null;
    const prev=current.current;
    if(!prev||v.server_ms>=prev.server_ms){

@@ -486,8 +486,12 @@ const RightTradePanel = ({ onHoverAction }) => {
       symbol,
       id: `trade_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
     };
+    const requestStarted = performance.now();
     setSubmitting(prev => ({ ...prev, [direction]: prev[direction] + 1 }));
-    const done = () => setSubmitting(prev => ({ ...prev, [direction]: Math.max(0, prev[direction] - 1) }));
+    const done = () => {
+      console.debug('[TradeLatency] solicitação concluída (ms)', Math.round(performance.now() - requestStarted));
+      setSubmitting(prev => ({ ...prev, [direction]: Math.max(0, prev[direction] - 1) }));
+    };
     try {
       Promise.resolve(openTrade(order)).then(done, done);
     } catch (error) {

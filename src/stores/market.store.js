@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { bindMarketWSManagerToStore } from "../ws/market.ws.instance";
+import { canCloseOrphanMarketPair } from "../ws/marketSubscriptionPolicy.mjs";
 
 // ✅ Agora suportamos todos os TFs do seu projeto
 const TF_MAP = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600 };
@@ -445,7 +446,7 @@ function scheduleOrphanClose({ key, symbol, timeframe, set, get, wsManager }) {
     const pinnedCount = Number(st.pinned?.[key] || 0);
     const current = st.pairs?.[key];
 
-    if (pinnedCount > 0 || !current) return;
+    if (!canCloseOrphanMarketPair(key, st.currentFocusKey, wsManager?.currentKey, pinnedCount, Boolean(current))) return;
 
     wsClosePair(wsManager, symbol, timeframe);
 
@@ -752,9 +753,15 @@ export const useMarketStore = create((set, get) => {
         return { pinned };
       });
 
-      if (next <= 0 && get().pairs?.[key]) {
+      if (next <= 0) {
+        // Drop only the trade's pin. The chart owns a separate focus subscription.
         wsUnpinPair(wsManager, symbol, tf);
-        scheduleOrphanClose({ key, symbol, timeframe: tf, set, get, wsManager });
+        const current = get();
+        if (canCloseOrphanMarketPair(key, current.currentFocusKey, wsManager?.currentKey, 0, Boolean(current.pairs?.[key]))) {
+          scheduleOrphanClose({ key, symbol, timeframe: tf, set, get, wsManager });
+        } else {
+          clearOrphanCloseTimer(key);
+        }
       }
     },
 
