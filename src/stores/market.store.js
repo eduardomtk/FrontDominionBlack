@@ -22,6 +22,8 @@ const SNAPSHOT_CACHE_MAX_CANDLES = 1000;
 const SNAPSHOT_CACHE_VERSION = "v8";
 const MEMORY_SNAPSHOT_TTL_MS = 20 * 1000;
 const _memorySnapshotByKey = new Map();
+const _snapshotWriteAtByKey = new Map();
+const SNAPSHOT_WRITE_INTERVAL_MS = 2000;
 
 // ============================
 // ✅ TIME NORMALIZATION (ms -> s)
@@ -150,6 +152,7 @@ function writeMemorySnapshot(key, candles, liveCandle = null, meta = {}) {
     candles: arr,
     liveCandle: live,
   });
+  while (_memorySnapshotByKey.size > 128) _memorySnapshotByKey.delete(_memorySnapshotByKey.keys().next().value);
 }
 
 function readMemorySnapshot(key) {
@@ -177,6 +180,15 @@ function persistHistorySnapshot(key, candles, liveCandle = null, meta = {}) {
   const live = sanitizeCandleLike(liveCandle);
   if (!key || (!arr.length && !live)) return;
 
+  // Presentation cache only: never serialize a thousand candles for every tick.
+  const now = Date.now();
+  const previous = _snapshotWriteAtByKey.get(key);
+  if (previous !== undefined && now >= previous && now - previous < SNAPSHOT_WRITE_INTERVAL_MS) return;
+  _snapshotWriteAtByKey.delete(key);
+  _snapshotWriteAtByKey.set(key, now);
+  while (_snapshotWriteAtByKey.size > 128) {
+    _snapshotWriteAtByKey.delete(_snapshotWriteAtByKey.keys().next().value);
+  }
   const compact = arr.slice(Math.max(0, arr.length - SNAPSHOT_CACHE_MAX_CANDLES));
   writeMemorySnapshot(key, compact, live, meta);
 

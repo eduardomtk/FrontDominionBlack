@@ -5,6 +5,8 @@ export default class MarketWSClient {
     this.url = url;
     this.onMarketEvent = onMarketEvent;
     this.ws = null;
+    this._suspended = false;
+    this._reconnectTimer = null;
 
     this.pendingSubscriptions = new Set();
     this._forceSeedTimers = {};
@@ -136,6 +138,9 @@ export default class MarketWSClient {
 
     const id = ++this._timePingId;
     const t0 = Date.now();
+    for (const [pendingId, sentAt] of this._timePending) {
+      if (t0 - sentAt > 8000) this._timePending.delete(pendingId);
+    }
     this._timePending.set(id, t0);
 
     this._send({ type: "time_ping", id, t0 });
@@ -208,13 +213,59 @@ export default class MarketWSClient {
     this._timeSamples = [];
   }
 
+  _clearConnectionTimers() {
+    if (this._reconnectTimer !== null) clearTimeout(this._reconnectTimer);
+    this._reconnectTimer = null;
+    this._timeStop();
+    for (const timers of [this._forceSeedTimers, this._historyResyncTimers]) {
+      for (const key of Object.keys(timers)) {
+        clearTimeout(timers[key]);
+        delete timers[key];
+      }
+    }
+  }
+
+  // Keep subscription intent. Only the idle UI may suspend this feed.
+  suspend() {
+    this._suspended = true;
+    this._clearConnectionTimers();
+    const socket = this.ws;
+    this.ws = null;
+    if (socket) {
+      socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
+      try { socket.close(); } catch {}
+    }
+  }
+
+  resume() {
+    this._suspended = false;
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this._timeStart();
+      for (const key of this.pendingSubscriptions) {
+        const { symbol, timeframe } = this._splitKey(key);
+        this._send({ type: "activate", symbol, timeframe, resnapshot: true });
+      }
+      return;
+    }
+    if (this.ws?.readyState === WebSocket.CONNECTING) return;
+    if (this.ws) {
+      this.suspend();
+      this._suspended = false;
+    }
+    this.connect();
+  }
+
   connect() {
-    if (this.ws) return;
+    if (this._suspended || this.ws) return;
+    if (this._reconnectTimer !== null) clearTimeout(this._reconnectTimer);
+    this._reconnectTimer = null;
 
     console.log("🌐 [MarketWS] Conectando ao servidor de liquidez:", this.url);
-    this.ws = new WebSocket(this.url);
+    const socket = new WebSocket(this.url);
+    this.ws = socket;
 
-    this.ws.onopen = () => {
+    socket.onopen = () => {
+      if (this.ws !== socket || this._suspended) return;
       console.log("✅ [MarketWS] Conexão estabelecida com sucesso!");
       this._timeStart();
 
@@ -226,7 +277,8 @@ export default class MarketWSClient {
       }
     };
 
-    this.ws.onmessage = (event) => {
+    socket.onmessage = (event) => {
+      if (this.ws !== socket || this._suspended) return;
       try {
         const msg = JSON.parse(event.data);
 
@@ -429,21 +481,16 @@ export default class MarketWSClient {
       }
     };
 
-    this.ws.onclose = () => {
-      console.warn("🔌 [MarketWS] Conexão fechada. Reconectando em 3s...");
+    socket.onclose = () => {
+      if (this.ws !== socket) return;
       this.ws = null;
-      this._timeStop();
-
-      for (const k of Object.keys(this._forceSeedTimers)) {
-        try { clearTimeout(this._forceSeedTimers[k]); } catch {}
-        delete this._forceSeedTimers[k];
+      this._clearConnectionTimers();
+      if (!this._suspended) {
+        this._reconnectTimer = setTimeout(() => {
+          this._reconnectTimer = null;
+          this.connect();
+        }, 3000);
       }
-      for (const k of Object.keys(this._historyResyncTimers)) {
-        try { clearTimeout(this._historyResyncTimers[k]); } catch {}
-        delete this._historyResyncTimers[k];
-      }
-
-      setTimeout(() => this.connect(), 3000);
     };
   }
 

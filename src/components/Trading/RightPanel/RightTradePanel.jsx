@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./RightTradePanel.module.css";
+import { useTradingInactivity, TradingRecoveryOverlay } from "../../../hooks/useTradingInactivity";
 
 import { useTrade } from "../../../context/TradeContext";
 import { useBalance } from "../../../context/BalanceContext";
@@ -305,8 +306,8 @@ const RightTradePanel = ({ onHoverAction }) => {
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
   const [mobileTab, setMobileTab] = useState("operation");
 
-  const { openTrade, activeTrades, maxTrades, trades, tradePending = false } = useTrade();
-  const { balance } = useBalance();
+  const { openTrade, activeTrades, allActiveTrades, maxTrades, trades, loadOpenTrades, loadTradeHistory, tradePending = false } = useTrade();
+  const { balance, reload } = useBalance();
   const { accountType } = useAccount();
 
   const { symbol: uiSymbol, timeframe: chartTf } = usePairUI();
@@ -352,6 +353,7 @@ const RightTradePanel = ({ onHoverAction }) => {
   }, [symbol, getOpenState]);
 
   const isMarketOpen = Boolean(openState?.isOpen);
+  const recovery = useTradingInactivity({ symbol, timeframe: tf, isMarketOpen, activeCount: (allActiveTrades ?? activeTrades ?? []).length, pending: tradePending || submitting.CALL > 0 || submitting.PUT > 0, reload, loadOpenTrades, loadTradeHistory, accountType });
 
   const amt = Number(amount);
   const amtFinite = Number.isFinite(amt) ? amt : 0;
@@ -387,11 +389,15 @@ const RightTradePanel = ({ onHoverAction }) => {
   }
 
   useEffect(() => {
-    const tick = () => setCountdownNow(getNowMsSoberano());
+    const tick = () => { if (!document.hidden) setCountdownNow(getNowMsSoberano()); };
     tick();
     const id = window.setInterval(tick, 200);
-    return () => window.clearInterval(id);
-  }, [time, getServerNowMs, pairData?.lastTick?.serverTime, pairData?.lastTick?.time, pairData?.lastTick?.t]);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [time, getServerNowMs]);
 
   const countdownLabel = useMemo(() => {
     const tfSec = EXPIRATION_SECONDS[time] || 60;
@@ -419,7 +425,7 @@ const RightTradePanel = ({ onHoverAction }) => {
   }
 
   function handleTrade(direction) {
-    if (!sessionReady || tradePending) return;
+    if (!sessionReady || tradePending || !recovery.canTrade()) return;
     if (tradingLocked) {
       console.warn("[MAINTENANCE] Trading locked:", maintenanceMessage);
       return;
@@ -492,6 +498,7 @@ const RightTradePanel = ({ onHoverAction }) => {
 
   const buttonsDisabled =
     !sessionReady ||
+    recovery.blocked ||
     tradePending ||
     tradingLocked ||
     !isMarketOpen ||
@@ -502,6 +509,7 @@ const RightTradePanel = ({ onHoverAction }) => {
 
   return (
     <div className={styles.panel} style={{ position: "relative" }}>
+      <TradingRecoveryOverlay recovery={recovery} />
       <div className={styles.mobileTabs}>
         <button
           type="button"

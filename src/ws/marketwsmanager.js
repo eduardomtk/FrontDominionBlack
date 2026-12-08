@@ -74,12 +74,12 @@ export default class MarketWSManager {
 
   connect() {
     console.log("🔌 [MarketWSManager] conectando WS...");
-    this.client.connect();
+    this.client.resume();
   }
 
   disconnect() {
     console.log("🧨 [MarketWSManager] desconectando WS...");
-    try { this.client.ws?.close(); } catch {}
+    try { this.client.suspend(); this.client.pendingSubscriptions.clear(); } catch {}
     this.activeKeys.clear();
     this.pinnedKeys.clear();
     this.currentKey = "";

@@ -153,7 +153,9 @@ export function CandleEngineProvider({ children }) {
       // 1) HISTORY (com shield certo)
       // ---------------------------
       const history = pairData.candles;
-      if (Array.isArray(history) && history.length) {
+      const historyChanged = guard.historyRef !== history;
+      guard.historyRef = history;
+      if (historyChanged && Array.isArray(history) && history.length) {
         const meta = calcHistoryMeta(eng, history);
 
         if (meta) {
@@ -203,12 +205,14 @@ export function CandleEngineProvider({ children }) {
       // ---------------------------
       // 2) LIVE / TICK (sempre)
       // ---------------------------
-      if (pairData.liveCandle) {
+      if (pairData.liveCandle && (historyChanged || guard.liveRef !== pairData.liveCandle)) {
         eng.onCandleUpdate(pairData.liveCandle);
       }
-      if (pairData.lastTick) {
+      guard.liveRef = pairData.liveCandle;
+      if (pairData.lastTick && (historyChanged || guard.tickRef !== pairData.lastTick)) {
         eng.onTick(pairData.lastTick);
       }
+      guard.tickRef = pairData.lastTick;
     },
     [calcHistoryMeta, getGuard]
   );
@@ -314,8 +318,11 @@ export function CandleEngineProvider({ children }) {
 
     for (const k of enginesRef.current.keys()) applyKey(k);
 
-    const unsub = useMarketStore.subscribe(() => {
-      for (const k of enginesRef.current.keys()) applyKey(k);
+    const unsub = useMarketStore.subscribe((state, previous) => {
+      if (state.pairs === previous.pairs) return;
+      for (const k of enginesRef.current.keys()) {
+        if (state.pairs?.[k] !== previous.pairs?.[k]) applyKey(k);
+      }
     });
 
     return () => {

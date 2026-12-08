@@ -18,6 +18,8 @@ export default class CandleEngine {
   constructor({ symbol, timeframeSec }) {
     this.symbol = symbol;
     this.timeframeSec = timeframeSec;
+    // Match the store's existing history window, including history pagination.
+    this.maxClosedCandles = timeframeSec <= 300 ? 20000 : 10000;
 
     this.candles = [];
     this.liveCandle = null;
@@ -82,7 +84,7 @@ export default class CandleEngine {
       else return;
     }
 
-    this.candles = arr;
+    this.candles = arr.length > this.maxClosedCandles ? arr.slice(-this.maxClosedCandles) : arr;
     this._bumpClosedEpoch();
     this._lastClosedTime = t;
   }
@@ -258,7 +260,8 @@ export default class CandleEngine {
       closed = formatted.slice(0, -1);
     }
 
-    const nextClosed = this._mergeClosedHistory(closed);
+    const merged = this._mergeClosedHistory(closed);
+    const nextClosed = merged.length > this.maxClosedCandles ? merged.slice(-this.maxClosedCandles) : merged;
     this.candles = nextClosed;
     this._bumpClosedEpoch();
 
