@@ -114,7 +114,11 @@ function TenantTradeInner({brand,domain,account,api,readSession,logout,requestVe
   pending.current=true;
   if(command==='open')setDemoBusy(true);
   try{
-   const r=await api('demo',{session:session.current(),command,payload});
+   const requestSession=session.current();
+   const requestStarted=performance.now();
+   const r=await api('demo',{session:requestSession,tenant_id:account.tenant_id,command,payload});
+   if(session.current()!==requestSession)throw Error('Resposta fora da sessão autenticada.');
+   if(command==='open')console.debug('[TradeLatency] confirmação demo (ms)',Math.round(performance.now()-requestStarted));
    if(!confirmedDemo(r.result,account,domain))throw Error('Resposta da carteira recusada.');
    if(!alive.current)return null;
    if(Number(r.result.revision)>=Number(stateRef.current.revision)){const previous=stateRef.current;const pendingIds=new Set(previous.active.map(t=>t.id));const closed=r.result.history.filter(t=>pendingIds.has(t.id)&&['WIN','LOSS'].includes(t.result)).map(t=>({key:t.id,result:toTrade(t)}));if(closed.length)setResultQueue(q=>[...q,...closed.filter(t=>!q.some(x=>x.key===t.key))]);stateRef.current=r.result;setState(r.result);}
