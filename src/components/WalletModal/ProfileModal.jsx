@@ -1738,7 +1738,6 @@ export default function ProfileModal({
                         </option>
                       ))}
                     </select>
-                    {tenantProfile && <small>Altera o idioma de apresentação. País cadastral: {profile?.country_code || "—"}. Para corrigir o cadastro, solicite ao suporte.</small>}
                   </div>
                   <div className={styles.field}>
                     <label className={styles.label}>{t("profile:form.city")}</label>
